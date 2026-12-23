@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 /// Type ramp: 28 / 20 / 15 / 13.
 ///
-/// Source Serif 4 for headings, Inter for everything else.
+/// Source Serif 4 is used for heading roles only. Every other role — and
+/// therefore every Material component (dialogs, menus, inputs, snackbars,
+/// date picker, calendar) — resolves to Inter. All roles are defined so
+/// nothing can fall back to a system font.
 abstract final class AppTypography {
   static const _serif = 'SourceSerif4';
   static const _sans = 'Inter';
@@ -12,78 +15,51 @@ abstract final class AppTypography {
   static const double body = 15; // body text
   static const double caption = 13; // captions, labels
 
+  static TextStyle _serifStyle(double size, {FontWeight? weight, Color? color}) {
+    return TextStyle(
+      fontFamily: _serif,
+      fontSize: size,
+      height: 1.25,
+      fontWeight: weight ?? FontWeight.w600,
+      color: color,
+    );
+  }
+
+  static TextStyle _sansStyle(
+    double size, {
+    FontWeight? weight,
+    Color? color,
+    double? height,
+  }) {
+    return TextStyle(
+      fontFamily: _sans,
+      fontSize: size,
+      height: height ?? 1.45,
+      fontWeight: weight ?? FontWeight.w400,
+      color: color,
+    );
+  }
+
   static TextTheme textTheme(Color text, Color muted) {
     return TextTheme(
-      // 28 — screen titles.
-      headlineSmall: TextStyle(
-        fontFamily: _serif,
-        fontSize: display,
-        height: 1.25,
-        fontWeight: FontWeight.w600,
-        color: text,
-      ),
-      // 20 — section titles.
-      titleLarge: TextStyle(
-        fontFamily: _serif,
-        fontSize: title,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-        color: text,
-      ),
-      // 15 semibold — card and list item titles.
-      titleMedium: TextStyle(
-        fontFamily: _sans,
-        fontSize: body,
-        height: 1.35,
-        fontWeight: FontWeight.w600,
-        color: text,
-      ),
-      // 15 — body.
-      bodyLarge: TextStyle(
-        fontFamily: _sans,
-        fontSize: body,
-        height: 1.45,
-        fontWeight: FontWeight.w400,
-        color: text,
-      ),
-      bodyMedium: TextStyle(
-        fontFamily: _sans,
-        fontSize: body,
-        height: 1.45,
-        fontWeight: FontWeight.w400,
-        color: text,
-      ),
-      // 13 — captions and helper text.
-      bodySmall: TextStyle(
-        fontFamily: _sans,
-        fontSize: caption,
-        height: 1.4,
-        fontWeight: FontWeight.w400,
-        color: muted,
-      ),
-      // 15 medium — button labels.
-      labelLarge: TextStyle(
-        fontFamily: _sans,
-        fontSize: body,
-        height: 1.2,
-        fontWeight: FontWeight.w500,
-        color: text,
-      ),
-      // 13 medium — chips and list metadata.
-      labelMedium: TextStyle(
-        fontFamily: _sans,
-        fontSize: caption,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-        color: muted,
-      ),
-      labelSmall: TextStyle(
-        fontFamily: _sans,
-        fontSize: caption,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-        color: muted,
-      ),
+      // Heading roles — Source Serif 4. Sizes are pinned to the ramp.
+      displayLarge: _serifStyle(display, color: text),
+      displayMedium: _serifStyle(display, color: text),
+      displaySmall: _serifStyle(display, color: text),
+      headlineLarge: _serifStyle(display, color: text),
+      headlineMedium: _serifStyle(display, color: text),
+      headlineSmall: _serifStyle(display, color: text),
+      titleLarge: _serifStyle(title, color: text),
+
+      // Everything below is Inter.
+      titleMedium: _sansStyle(body, weight: FontWeight.w600, height: 1.35, color: text),
+      titleSmall: _sansStyle(body, weight: FontWeight.w500, height: 1.35, color: text),
+      bodyLarge: _sansStyle(body, color: text),
+      bodyMedium: _sansStyle(body, color: text),
+      bodySmall: _sansStyle(caption, height: 1.4, color: muted),
+      labelLarge: _sansStyle(body, weight: FontWeight.w500, height: 1.2, color: text),
+      labelMedium: _sansStyle(caption, weight: FontWeight.w500, height: 1.3, color: muted),
+      labelSmall: _sansStyle(caption, weight: FontWeight.w500, height: 1.3, color: muted),
     );
   }
 }
