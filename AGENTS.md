@@ -94,18 +94,25 @@ Lots of whitespace, few colors, no gradients.
 
 1. [x] Theme + fonts + shell skeleton (tokens, ThemeData, sidebar/bottom-bar
        shell, motion, layout helpers, placeholder screens with empty states).
-2. [ ] Data: drift schema, DAO, repository, providers, `build_runner`,
+2. [x] Data: drift schema, DAO, repository, providers, `build_runner`,
        unit tests (progress, tree ops, repository).
-3. [ ] Tree: TreeView, keyboard moves (Enter / Tab / Shift+Tab with focus
-       rules), Detail panel (side panel + bottom sheet), delete/undo.
-       *Sub-step after that:* drag & drop (see decisions above).
-4. [ ] Board.
-5. [ ] Calendar.
-6. [ ] Today + polish (quick capture, sections incl. Inbox, empty states,
-       shortcut pass). Then `flutter test`, `flutter run -d macos`,
-       `flutter build apk --debug`.
+3. [x] Tree: TreeView, keyboard moves (Enter / Tab / Shift+Tab with focus
+       rules), Detail panel (side panel + bottom sheet), delete/undo,
+       drag & drop (reorder + re-parent, descendant guard).
+4. [x] Board.
+5. [x] Calendar.
+6. [x] Today + polish (quick capture, sections incl. Inbox, empty states,
+       shortcut pass — Cmd+N focuses quick capture from anywhere).
 
-Run the app and tests after every step. Step 1 stops for design review.
+## Known issues / notes for review
+
+- Widget tests unmount the app via `_unmount(tester, db)` helpers so drift's
+  deferred stream-close timers drain before the fake-async timer check.
+- Synthetic flings (`tester.drag`) can stall a PageView's settle in fake
+  async — the phone-board test drives the PageController directly instead.
+  A real-device swipe check is on the manual test list.
+- PT Serif lacks U+02BB (oʻ/gʻ modifier) — those glyphs fall back to the
+  system font in that heading variant. Lora and Source Serif 4 are complete.
 
 ## Commands
 

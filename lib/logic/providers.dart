@@ -23,6 +23,20 @@ class ScreenIndexNotifier extends Notifier<int> {
 final screenIndexProvider =
     NotifierProvider<ScreenIndexNotifier, int>(ScreenIndexNotifier.new);
 
+/// Increments whenever the shell asks Today to focus its quick-capture
+/// field (Cmd+N, sidebar "New item", FAB).
+class QuickCaptureFocusTickNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
+final quickCaptureFocusTickProvider =
+    NotifierProvider<QuickCaptureFocusTickNotifier, int>(
+  QuickCaptureFocusTickNotifier.new,
+);
+
 /// Active heading font family (design-review switcher for the serif).
 class HeadingFontNotifier extends Notifier<String> {
   @override
