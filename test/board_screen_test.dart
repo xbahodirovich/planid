@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:planid/data/model/node.dart';
 import 'package:planid/data/repositories/node_repository.dart';
+import 'package:planid/ui/board/board_column.dart';
+import 'package:planid/ui/shared/status_visuals.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -98,6 +100,37 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Finished thing'), findsOneWidget);
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('board cards show status glyph and due date cues',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    await repo.create(
+      title: 'Overdue leaf',
+      dueDate: DateTime(yesterday.year, yesterday.month, yesterday.day),
+    );
+    await repo.create(title: 'Due today leaf', dueDate: DateTime.now());
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Board').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StatusGlyph), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(BoardColumn),
+        matching: find.text('Today'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.schedule), findsOneWidget);
 
     await unmountApp(tester, db);
   });

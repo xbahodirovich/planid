@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:planid/data/model/node.dart';
@@ -89,6 +90,42 @@ void main() {
 
     expect(find.text('Nothing due today. Enjoy the calm.'), findsOneWidget);
     expect(find.text('Add an item'), findsOneWidget);
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('Ctrl+N focuses quick capture on Today and narrow FAB works',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final db = createTestDatabase();
+    addTearDown(db.close);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+
+    // Ctrl+N on Today focuses the quick-capture field.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final editable = find.descendant(
+      of: find.widgetWithText(TextField, 'Add an item…'),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+
+    // Narrow FAB on Board opens the create dialog.
+    await tester.tap(find.text('Board').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.widgetWithText(TextField, 'What is it?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
 
     await unmountApp(tester, db);
   });

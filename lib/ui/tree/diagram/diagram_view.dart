@@ -260,9 +260,15 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                 ),
               ),
             ),
-            // Fit to screen.
+            // Fit to screen — positioned bottom-left on narrow screens so it
+            // stays clear of the shell's bottom-right FAB.
             Positioned(
-              right: Layout.s3,
+              left: MediaQuery.sizeOf(context).width < Layout.sidebarBreakpoint
+                  ? Layout.s3
+                  : null,
+              right: MediaQuery.sizeOf(context).width < Layout.sidebarBreakpoint
+                  ? null
+                  : Layout.s3,
               bottom: Layout.s3,
               child: IconButton.filledTonal(
                 tooltip: 'Fit to screen',

@@ -119,13 +119,23 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (var i = 0; i < columns.length; i++)
-              Container(
-                width: 6,
-                height: 6,
-                margin: const EdgeInsets.symmetric(horizontal: Layout.s1),
-                decoration: ShapeDecoration(
-                  color: i == _page ? colors.text : colors.border,
-                  shape: const CircleBorder(),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _pageController.animateToPage(
+                  i,
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(Layout.s2),
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: ShapeDecoration(
+                      color: i == _page ? colors.text : colors.border,
+                      shape: const CircleBorder(),
+                    ),
+                  ),
                 ),
               ),
           ],

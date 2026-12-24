@@ -5,9 +5,12 @@ import '../../core/layout.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../data/model/node.dart';
+import '../../logic/node_visual.dart';
 import '../../logic/providers.dart';
 import '../detail/detail_panel.dart';
 import '../shared/adaptive_draggable.dart';
+import '../shared/due_label.dart';
+import '../shared/status_visuals.dart';
 
 /// One board column: header, leaf cards, drop target for [status].
 class BoardColumn extends ConsumerWidget {
@@ -112,12 +115,16 @@ class _BoardCard extends ConsumerWidget {
     final parentMatches =
         allNodes.where((n) => n.id == node.parentId).toList();
     final parent = parentMatches.isEmpty ? null : parentMatches.single;
+    final kind = visualKindFor(node, allNodes);
+    final done = node.status == NodeStatus.done;
 
     final card = Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Layout.radiusCard),
-        side: BorderSide(color: colors.border),
+        side: BorderSide(
+          color: kind == NodeVisualKind.overdue ? colors.deepRed : colors.border,
+        ),
       ),
       elevation: 0,
       child: InkWell(
@@ -128,19 +135,56 @@ class _BoardCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                node.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: StatusGlyph(kind: kind, size: 16),
+                  ),
+                  const SizedBox(width: Layout.s2),
+                  Expanded(
+                    child: Text(
+                      node.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: done ? colors.muted : colors.text,
+                            decoration:
+                                done ? TextDecoration.lineThrough : null,
+                          ),
+                    ),
+                  ),
+                ],
               ),
-              if (parent != null) ...[
-                const SizedBox(height: Layout.s1),
-                Text(
-                  'in ${parent.title}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelMedium,
+              if (parent != null || node.dueDate != null) ...[
+                const SizedBox(height: Layout.s2),
+                Row(
+                  children: [
+                    if (parent != null)
+                      Expanded(
+                        child: Text(
+                          'in ${parent.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (node.dueDate != null) ...[
+                      if (parent != null) const SizedBox(width: Layout.s2),
+                      Text(
+                        dueLabel(node.dueDate!),
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.copyWith(
+                              color: dueColor(context, node.dueDate!),
+                            ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ],
