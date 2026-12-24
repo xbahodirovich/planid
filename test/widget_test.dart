@@ -1,8 +1,25 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:planid/app.dart';
+import 'package:planid/data/database/database.dart';
+import 'package:planid/logic/providers.dart';
+
+ProviderScope _app(AppDatabase db) {
+  return ProviderScope(
+    overrides: [databaseProvider.overrideWithValue(db)],
+    child: const PlanidApp(),
+  );
+}
+
+/// Unmounts the app so active drift stream subscriptions (and their
+/// internal timers) are cancelled before the test's timer check runs.
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump(const Duration(seconds: 1));
+}
 
 void main() {
   testWidgets('shell renders Today with the sidebar on wide windows',
@@ -11,20 +28,30 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const ProviderScope(child: PlanidApp()));
-    await tester.pump();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_app(db));
+    await tester.pumpAndSettle();
 
     expect(find.text('Planid'), findsOneWidget);
     expect(find.text('Today'), findsWidgets); // screen title + sidebar item
     expect(find.text('Nothing due today. Enjoy the calm.'), findsOneWidget);
-    expect(find.text('New item'), findsWidgets);
+    expect(find.text('Select an item to see its details.'), findsOneWidget);
+
+    await _unmount(tester);
   });
 
   testWidgets('shell uses the bottom bar on narrow windows', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: PlanidApp()));
-    await tester.pump();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(_app(db));
+    await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Calendar'), findsWidgets); // bottom bar destination
+
+    await _unmount(tester);
   });
 }

@@ -7,7 +7,15 @@ import 'package:flutter/material.dart';
 /// date picker, calendar) — resolves to Inter. All roles are defined so
 /// nothing can fall back to a system font.
 abstract final class AppTypography {
-  static const _serif = 'SourceSerif4';
+  /// Heading font variants available for review.
+  static const headingFonts = <String, String>{
+    'SourceSerif4': 'Source Serif 4',
+    'Lora': 'Lora',
+    'PTSerif': 'PT Serif',
+  };
+
+  static const defaultHeadingFont = 'Lora';
+
   static const _sans = 'Inter';
 
   static const double display = 28; // screen titles
@@ -15,9 +23,14 @@ abstract final class AppTypography {
   static const double body = 15; // body text
   static const double caption = 13; // captions, labels
 
-  static TextStyle _serifStyle(double size, {FontWeight? weight, Color? color}) {
+  static TextStyle _serifStyle(
+    String family,
+    double size, {
+    FontWeight? weight,
+    Color? color,
+  }) {
     return TextStyle(
-      fontFamily: _serif,
+      fontFamily: family,
       fontSize: size,
       height: 1.25,
       fontWeight: weight ?? FontWeight.w600,
@@ -40,16 +53,17 @@ abstract final class AppTypography {
     );
   }
 
-  static TextTheme textTheme(Color text, Color muted) {
+  static TextTheme textTheme(Color text, Color muted, {String? headingFont}) {
+    final serif = headingFont ?? defaultHeadingFont;
     return TextTheme(
-      // Heading roles — Source Serif 4. Sizes are pinned to the ramp.
-      displayLarge: _serifStyle(display, color: text),
-      displayMedium: _serifStyle(display, color: text),
-      displaySmall: _serifStyle(display, color: text),
-      headlineLarge: _serifStyle(display, color: text),
-      headlineMedium: _serifStyle(display, color: text),
-      headlineSmall: _serifStyle(display, color: text),
-      titleLarge: _serifStyle(title, color: text),
+      // Heading roles — the active serif. Sizes are pinned to the ramp.
+      displayLarge: _serifStyle(serif, display, color: text),
+      displayMedium: _serifStyle(serif, display, color: text),
+      displaySmall: _serifStyle(serif, display, color: text),
+      headlineLarge: _serifStyle(serif, display, color: text),
+      headlineMedium: _serifStyle(serif, display, color: text),
+      headlineSmall: _serifStyle(serif, display, color: text),
+      titleLarge: _serifStyle(serif, title, color: text),
 
       // Everything below is Inter.
       titleMedium: _sansStyle(body, weight: FontWeight.w600, height: 1.35, color: text),

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/theme/app_typography.dart';
 import '../data/database/database.dart';
 import '../data/model/node.dart';
 import '../data/repositories/node_repository.dart';
@@ -21,6 +22,36 @@ class ScreenIndexNotifier extends Notifier<int> {
 
 final screenIndexProvider =
     NotifierProvider<ScreenIndexNotifier, int>(ScreenIndexNotifier.new);
+
+/// Active heading font family (design-review switcher for the serif).
+class HeadingFontNotifier extends Notifier<String> {
+  @override
+  String build() => AppTypography.defaultHeadingFont;
+
+  void select(String family) => state = family;
+}
+
+final headingFontProvider =
+    NotifierProvider<HeadingFontNotifier, String>(HeadingFontNotifier.new);
+
+/// Ids of tree nodes the user collapsed. Everything else stays expanded,
+/// including new nodes.
+class TreeExpansionNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  void collapse(String id) => state = {...state, id};
+
+  void expand(String id) {
+    if (!state.contains(id)) return;
+    state = state.where((e) => e != id).toSet();
+  }
+}
+
+final treeExpansionProvider =
+    NotifierProvider<TreeExpansionNotifier, Set<String>>(
+  TreeExpansionNotifier.new,
+);
 
 /// Opened database. Tests override this with an in-memory instance.
 final databaseProvider = Provider<AppDatabase>((ref) {

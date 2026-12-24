@@ -23,13 +23,17 @@ class NodeDao extends DatabaseAccessor<AppDatabase> with _$NodeDaoMixin {
   }
 
   /// Deletes [id] and every descendant in one atomic statement.
-  Future<void> deleteWithDescendants(String id) {
-    return customStatement(
+  /// Uses [customUpdate] (not [customStatement]) so drift's stream queries
+  /// are notified and every view refreshes live.
+  Future<int> deleteWithDescendants(String id) {
+    return customUpdate(
       'WITH RECURSIVE sub(id) AS ('
       'SELECT id FROM nodes WHERE id = ? '
       'UNION ALL SELECT n.id FROM nodes n JOIN sub s ON n.parent_id = s.id) '
       'DELETE FROM nodes WHERE id IN (SELECT id FROM sub)',
-      [id],
+      variables: [Variable(id)],
+      updates: {nodes},
+      updateKind: UpdateKind.delete,
     );
   }
 

@@ -7,10 +7,16 @@ import 'app_typography.dart';
 /// 1px borders instead of shadows, radius 12 cards / 8 buttons, terracotta
 /// reserved for primary actions.
 abstract final class AppTheme {
-  static ThemeData light() => _theme(AppColors.light, Brightness.light);
-  static ThemeData dark() => _theme(AppColors.dark, Brightness.dark);
+  static ThemeData light({String? headingFont}) =>
+      _theme(AppColors.light, Brightness.light, headingFont);
+  static ThemeData dark({String? headingFont}) =>
+      _theme(AppColors.dark, Brightness.dark, headingFont);
 
-  static ThemeData _theme(AppColors c, Brightness brightness) {
+  static ThemeData _theme(
+    AppColors c,
+    Brightness brightness,
+    String? headingFont,
+  ) {
     final onAccent = brightness == Brightness.light
         ? Colors.white
         : AppColors.dark.background;
@@ -40,7 +46,7 @@ abstract final class AppTheme {
       surfaceContainerHighest: c.surface,
     );
 
-    final textTheme = AppTypography.textTheme(c.text, c.muted);
+    final textTheme = AppTypography.textTheme(c.text, c.muted, headingFont: headingFont);
     final side = BorderSide(color: c.border);
     final buttonShape = WidgetStatePropertyAll(
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

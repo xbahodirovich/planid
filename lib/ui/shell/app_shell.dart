@@ -5,9 +5,11 @@ import '../../core/layout.dart';
 import '../../core/motion.dart';
 import '../../core/shortcuts.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_typography.dart';
 import '../../logic/providers.dart';
 import '../board/board_screen.dart';
 import '../calendar/calendar_screen.dart';
+import '../detail/detail_panel.dart';
 import '../shared/feedback.dart';
 import '../today/today_screen.dart';
 import '../tree/tree_screen.dart';
@@ -56,6 +58,8 @@ class AppShell extends ConsumerWidget {
                         ),
                         const VerticalDivider(width: 1, thickness: 1),
                         Expanded(child: content),
+                        const VerticalDivider(width: 1, thickness: 1),
+                        const DetailPanel(),
                       ],
                     )
                   : content,
@@ -146,7 +150,66 @@ class _Sidebar extends StatelessWidget {
             selected: selectedIndex == 3,
             onTap: () => onSelect(3),
           ),
+          const Spacer(),
+          const _HeadingFontSwitcher(),
         ],
+      ),
+    );
+  }
+}
+
+/// Design-review switcher for the heading serif (sidebar footer only).
+class _HeadingFontSwitcher extends ConsumerWidget {
+  const _HeadingFontSwitcher();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+    final current = ref.watch(headingFontProvider);
+
+    return PopupMenuButton<String>(
+      onSelected: (family) =>
+          ref.read(headingFontProvider.notifier).select(family),
+      itemBuilder: (context) => [
+        for (final entry in AppTypography.headingFonts.entries)
+          PopupMenuItem(
+            value: entry.key,
+            child: Text(
+              entry.value,
+              style: TextStyle(
+                fontFamily: entry.key,
+                fontWeight: FontWeight.w600,
+                color: entry.key == current ? colors.accent : colors.text,
+              ),
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Layout.s3, vertical: Layout.s2),
+        decoration: ShapeDecoration(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Layout.radiusButton),
+            side: BorderSide(color: colors.border),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.font_download_outlined, size: 16, color: colors.muted),
+            const SizedBox(width: Layout.s2),
+            Flexible(
+              child: Text(
+                AppTypography.headingFonts[current] ?? current,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(color: colors.muted),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
