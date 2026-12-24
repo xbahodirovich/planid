@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../data/model/node.dart';
 import '../../logic/providers.dart';
+import '../../logic/node_visual.dart';
 import '../../logic/progress.dart';
 import 'node_drop_target.dart';
 import 'tree_builder.dart';
@@ -102,6 +103,7 @@ class _TreeListViewState extends ConsumerState<TreeListView> {
                       treeNode: treeNode,
                       selected: node.id == selectedId,
                       progress: leafProgress(widget.nodes, node.id),
+                      kind: visualKindFor(node, widget.nodes),
                       onCycleStatus: () => _cycleStatus(node),
                     ),
                   ),

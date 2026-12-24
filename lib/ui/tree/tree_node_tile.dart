@@ -7,6 +7,8 @@ import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../data/model/node.dart';
 import '../../logic/dates.dart';
+import '../../logic/node_visual.dart';
+import '../shared/status_visuals.dart';
 
 /// One row of the tree: chevron, status dot, title, progress, due date.
 class TreeNodeTile extends StatelessWidget {
@@ -15,12 +17,14 @@ class TreeNodeTile extends StatelessWidget {
     required this.treeNode,
     required this.selected,
     required this.progress,
+    required this.kind,
     required this.onCycleStatus,
   });
 
   final TreeViewNode<Node> treeNode;
   final bool selected;
   final ({int done, int total}) progress;
+  final NodeVisualKind kind;
   final VoidCallback onCycleStatus;
 
   @override
@@ -58,14 +62,11 @@ class TreeNodeTile extends StatelessWidget {
                 ),
         ),
         const SizedBox(width: Layout.s2),
-        // Status dot — tap cycles todo -> in progress -> done.
+        // Status glyph — tap cycles todo -> in progress -> done.
         GestureDetector(
           onTap: onCycleStatus,
           behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: _StatusDot(status: node.status, colors: colors),
-          ),
+          child: StatusGlyph(kind: kind, onTap: onCycleStatus),
         ),
         const SizedBox(width: Layout.s3),
         Expanded(
@@ -127,33 +128,3 @@ class TreeNodeTile extends StatelessWidget {
   }
 }
 
-class _StatusDot extends StatelessWidget {
-  const _StatusDot({required this.status, required this.colors});
-
-  final NodeStatus status;
-  final AppColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = status == NodeStatus.todo ? colors.muted : colors.text;
-    return Container(
-      width: 18,
-      height: 18,
-      decoration: ShapeDecoration(
-        color: status == NodeStatus.done ? color : Colors.transparent,
-        shape: CircleBorder(
-          side: BorderSide(color: color, width: 1.5),
-        ),
-      ),
-      child: status == NodeStatus.inProgress
-          ? Center(
-              child: Container(
-                width: 6,
-                height: 6,
-                decoration: ShapeDecoration(color: color, shape: const CircleBorder()),
-              ),
-            )
-          : null,
-    );
-  }
-}

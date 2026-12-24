@@ -13,6 +13,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.muted,
     required this.border,
     required this.accent,
+    required this.sage,
+    required this.deepRed,
   });
 
   /// App canvas behind everything.
@@ -33,6 +35,12 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Terracotta — primary actions, today, progress. Nothing else.
   final Color accent;
 
+  /// Sage green — completed work.
+  final Color sage;
+
+  /// Deep red — overdue work.
+  final Color deepRed;
+
   static const light = AppColors(
     background: Color(0xFFFAF9F5),
     surface: Color(0xFFFFFFFF),
@@ -40,6 +48,8 @@ class AppColors extends ThemeExtension<AppColors> {
     muted: Color(0xFF6B6A63),
     border: Color(0xFFE8E6DC),
     accent: Color(0xFFC6613F),
+    sage: Color(0xFF6F8F6A),
+    deepRed: Color(0xFFB3423A),
   );
 
   static const dark = AppColors(
@@ -49,6 +59,8 @@ class AppColors extends ThemeExtension<AppColors> {
     muted: Color(0xFFA6A49B),
     border: Color(0xFF44433F),
     accent: Color(0xFFD97757),
+    sage: Color(0xFF6F8F6A),
+    deepRed: Color(0xFFB3423A),
   );
 
   @override
@@ -59,6 +71,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? muted,
     Color? border,
     Color? accent,
+    Color? sage,
+    Color? deepRed,
   }) {
     return AppColors(
       background: background ?? this.background,
@@ -67,6 +81,8 @@ class AppColors extends ThemeExtension<AppColors> {
       muted: muted ?? this.muted,
       border: border ?? this.border,
       accent: accent ?? this.accent,
+      sage: sage ?? this.sage,
+      deepRed: deepRed ?? this.deepRed,
     );
   }
 
@@ -80,6 +96,8 @@ class AppColors extends ThemeExtension<AppColors> {
       muted: Color.lerp(muted, other.muted, t)!,
       border: Color.lerp(border, other.border, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
+      sage: Color.lerp(sage, other.sage, t)!,
+      deepRed: Color.lerp(deepRed, other.deepRed, t)!,
     );
   }
 
@@ -91,11 +109,13 @@ class AppColors extends ThemeExtension<AppColors> {
       other.text == text &&
       other.muted == muted &&
       other.border == border &&
-      other.accent == accent;
+      other.accent == accent &&
+      other.sage == sage &&
+      other.deepRed == deepRed;
 
   @override
-  int get hashCode =>
-      Object.hash(background, surface, text, muted, border, accent);
+  int get hashCode => Object.hash(
+      background, surface, text, muted, border, accent, sage, deepRed);
 }
 
 extension AppColorsContext on BuildContext {

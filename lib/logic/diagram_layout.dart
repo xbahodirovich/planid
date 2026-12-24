@@ -46,13 +46,20 @@ class DiagramNodeLayout {
 
 /// A parent-to-child connector, built from the two anchor points.
 class DiagramEdge {
-  const DiagramEdge({required this.from, required this.to});
+  const DiagramEdge({
+    required this.from,
+    required this.to,
+    required this.toNodeId,
+  });
 
   /// Parent's right-edge anchor.
   final Offset from;
 
   /// Child's left-edge anchor.
   final Offset to;
+
+  /// Id of the child node the edge points at.
+  final String toNodeId;
 }
 
 /// Positions of every visible node plus the connectors between them.
@@ -181,6 +188,7 @@ DiagramLayout computeDiagramLayout(
     edges.add(DiagramEdge(
       from: Offset(parent.right, parent.center.dy),
       to: Offset(layout.left, layout.center.dy),
+      toNodeId: layout.node.id,
     ));
   }
 

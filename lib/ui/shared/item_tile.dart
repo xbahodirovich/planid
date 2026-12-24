@@ -5,9 +5,11 @@ import '../../core/layout.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../data/model/node.dart';
+import '../../logic/node_visual.dart';
 import '../../logic/providers.dart';
 import '../detail/detail_panel.dart';
 import 'due_label.dart';
+import 'status_visuals.dart';
 
 /// Compact item row for list sections: status dot, title, due label.
 /// Tapping the dot cycles the status; tapping the row opens the detail.
@@ -20,6 +22,8 @@ class ItemTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     final done = node.status == NodeStatus.done;
+    final allNodes = ref.watch(allNodesProvider).value ?? const <Node>[];
+    final kind = visualKindFor(node, allNodes);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Layout.s1),
@@ -50,7 +54,7 @@ class ItemTile extends ConsumerWidget {
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(Layout.s1),
-                    child: StatusDot(status: node.status),
+                    child: StatusGlyph(kind: kind),
                   ),
                 ),
                 const SizedBox(width: Layout.s3),

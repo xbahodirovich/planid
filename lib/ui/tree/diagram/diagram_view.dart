@@ -5,10 +5,12 @@ import '../../../core/layout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/database/database.dart';
 import '../../../logic/diagram_layout.dart';
+import '../../../logic/node_visual.dart';
 import '../../../logic/providers.dart';
 import '../../../logic/progress.dart';
 import '../../detail/detail_panel.dart';
 import '../../shared/node_action_bar.dart';
+import '../../shared/status_visuals.dart';
 
 /// Pan/zoom canvas: goals branch right, connectors curve between nodes.
 class DiagramView extends ConsumerStatefulWidget {
@@ -44,7 +46,6 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final selectedId = ref.watch(selectedNodeIdProvider);
     final layout = computeDiagramLayout(
       widget.nodes,
@@ -85,11 +86,15 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         size: layout.size,
                         painter: _EdgePainter(
                           edges: layout.edges,
-                          color: colors.muted,
+                          edgeColors: [
+                            for (final item in layout.nodes)
+                              if (item.parent != null)
+                                statusColor(
+                                  context,
+                                  visualKindFor(item.node, widget.nodes),
+                                ),
+                          ],
                           selectedId: selectedId,
-                          nodeById: {
-                            for (final n in layout.nodes) n.node.id: n,
-                          },
                         ),
                       ),
                     ),
@@ -101,6 +106,7 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         height: DiagramMetrics.nodeHeight,
                         child: _DiagramCard(
                           layout: item,
+                          nodes: widget.nodes,
                           selected: item.node.id == selectedId,
                           progress: leafProgress(widget.nodes, item.node.id),
                           hasChildren: _hasChildren(item.node),
@@ -153,24 +159,25 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
 class _EdgePainter extends CustomPainter {
   const _EdgePainter({
     required this.edges,
-    required this.color,
+    required this.edgeColors,
     required this.selectedId,
-    required this.nodeById,
   });
 
   final List<DiagramEdge> edges;
-  final Color color;
+  final List<Color> edgeColors;
   final String? selectedId;
-  final Map<String, DiagramNodeLayout> nodeById;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..color = color;
+      ..strokeWidth = 1.5;
 
-    for (final edge in edges) {
+    for (var i = 0; i < edges.length; i++) {
+      final edge = edges[i];
+      paint.color =
+          i < edgeColors.length ? edgeColors[i] : const Color(0xFF6B6A63);
+      paint.strokeWidth = edge.toNodeId == selectedId ? 2.5 : 1.5;
       final path = Path()
         ..moveTo(edge.from.dx, edge.from.dy)
         ..cubicTo(
@@ -187,12 +194,15 @@ class _EdgePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_EdgePainter old) =>
-      old.edges != edges || old.color != color || old.selectedId != selectedId;
+      old.edges != edges ||
+      old.edgeColors != edgeColors ||
+      old.selectedId != selectedId;
 }
 
 class _DiagramCard extends ConsumerWidget {
   const _DiagramCard({
     required this.layout,
+    required this.nodes,
     required this.selected,
     required this.progress,
     required this.hasChildren,
@@ -201,6 +211,7 @@ class _DiagramCard extends ConsumerWidget {
   });
 
   final DiagramNodeLayout layout;
+  final List<Node> nodes;
   final bool selected;
   final ({int done, int total}) progress;
   final bool hasChildren;
@@ -211,58 +222,79 @@ class _DiagramCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     final node = layout.node;
+    final kind = visualKindFor(node, nodes);
+    final kindColor = statusColor(context, kind);
 
     return Material(
-      color: selected ? colors.surface : colors.background,
+      color: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: selected ? colors.accent : colors.border,
-          width: selected ? 1.5 : 1,
+          color: selected ? colors.accent : kindColor,
+          width: selected ? 1.5 : 1.5,
         ),
       ),
       elevation: 0,
       child: InkWell(
         onTap: () => openNodeDetail(context, ref, node.id),
         borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Layout.s3),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  node.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Layout.s3, Layout.s2, Layout.s2, 0,
               ),
-              if (progress.total > 0) ...[
-                const SizedBox(width: Layout.s2),
-                Text(
-                  '${progress.done}/${progress.total}',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: progress.done > 0 ? colors.accent : colors.muted,
-                      ),
-                ),
-              ],
-              if (hasChildren)
-                GestureDetector(
-                  onTap: onToggle,
-                  behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.all(Layout.s1),
-                    child: Icon(
-                      expanded
-                          ? Icons.expand_less
-                          : Icons.expand_more,
-                      size: 18,
-                      color: colors.muted,
+              child: Row(
+                children: [
+                  StatusGlyph(kind: kind, size: 16),
+                  const SizedBox(width: Layout.s2),
+                  Expanded(
+                    child: Text(
+                      node.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
+                  if (progress.total > 0)
+                    Text(
+                      '${progress.done}/${progress.total}',
+                      style:
+                          Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: kindColor,
+                              ),
+                    ),
+                  if (hasChildren)
+                    GestureDetector(
+                      onTap: onToggle,
+                      behavior: HitTestBehavior.opaque,
+                      child: Icon(
+                        expanded ? Icons.expand_less : Icons.expand_more,
+                        size: 18,
+                        color: colors.muted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            // Progress bar along the card's bottom edge.
+            if (progress.total > 0)
+              FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: doneFraction(node, nodes),
+                child: Container(
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: kindColor,
+                    borderRadius: BorderRadius.circular(1.5),
+                  ),
                 ),
-            ],
-          ),
+              )
+            else
+              const SizedBox(height: 3),
+          ],
         ),
       ),
     );
