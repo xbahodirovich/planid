@@ -10,7 +10,7 @@ import '../../logic/providers.dart';
 import '../board/board_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../detail/detail_panel.dart';
-import '../shared/feedback.dart';
+import '../shared/create_dialog.dart';
 import '../today/today_screen.dart';
 import '../tree/tree_screen.dart';
 
@@ -30,7 +30,7 @@ class AppShell extends ConsumerWidget {
     ];
 
     void select(int i) => ref.read(screenIndexProvider.notifier).select(i);
-    void newItem() => showComingSoonSnack(context, 'Quick add');
+    void newItem() => createItemViaDialog(context, ref);
 
     return CallbackShortcuts(
       bindings: {

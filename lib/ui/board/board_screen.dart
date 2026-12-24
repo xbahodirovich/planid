@@ -6,8 +6,8 @@ import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../data/model/node.dart';
 import '../../logic/providers.dart';
+import '../shared/create_dialog.dart';
 import '../shared/empty_state.dart';
-import '../shared/feedback.dart';
 import 'board_column.dart';
 
 /// To do / In progress / Done, leaf items only. Side by side on wide
@@ -55,7 +55,7 @@ class _BoardScreenState extends ConsumerState<BoardScreen> {
                     icon: Icons.view_kanban_outlined,
                     message: 'Nothing on the board yet.',
                     actionLabel: 'New item',
-                    onAction: () => showComingSoonSnack(context, 'Quick add'),
+                    onAction: () => createItemViaDialog(context, ref),
                   );
                 }
                 final columns = _columns(leaves);

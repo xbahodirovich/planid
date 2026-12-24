@@ -20,6 +20,7 @@ dependencies:
   path: ^1.9.1
   two_dimensional_scrollables: ^0.5.9
   intl: ^0.20.3
+  table_calendar: ^3.3.0
 
 dev_dependencies:
   flutter_test:

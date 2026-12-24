@@ -11,8 +11,8 @@ import '../../data/model/node.dart';
 import '../../logic/providers.dart';
 import '../../logic/progress.dart';
 import '../detail/detail_panel.dart';
+import '../shared/create_dialog.dart';
 import '../shared/empty_state.dart';
-import '../shared/feedback.dart';
 import 'node_drop_target.dart';
 import 'tree_builder.dart';
 import 'tree_node_tile.dart';
@@ -74,7 +74,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                       icon: Icons.account_tree_outlined,
                       message: 'No items yet. Plant your first idea.',
                       actionLabel: 'New item',
-                      onAction: () => showComingSoonSnack(context, 'Quick add'),
+                      onAction: () => createItemViaDialog(context, ref),
                     )
                   : _buildTree(nodes),
             ),
