@@ -14,10 +14,15 @@ ProviderScope _app(AppDatabase db) {
   );
 }
 
-/// Unmounts the app so active drift stream subscriptions (and their
-/// internal timers) are cancelled before the test's timer check runs.
-Future<void> _unmount(WidgetTester tester) async {
+/// Unmounts the app and drains drift's stream-close chain: each cancelled
+/// stream query defers cleanup with a zero-duration timer, and db.close()
+/// awaits them all. Pumps run the timers fake-async needs.
+Future<void> _unmount(WidgetTester tester, AppDatabase db) async {
   await tester.pumpWidget(const SizedBox.shrink());
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  await db.close();
   await tester.pump(const Duration(seconds: 1));
 }
 
@@ -39,7 +44,7 @@ void main() {
     expect(find.text('Nothing due today. Enjoy the calm.'), findsOneWidget);
     expect(find.text('Select an item to see its details.'), findsOneWidget);
 
-    await _unmount(tester);
+    await _unmount(tester, db);
   });
 
   testWidgets('shell uses the bottom bar on narrow windows', (tester) async {
@@ -52,6 +57,6 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Calendar'), findsWidgets); // bottom bar destination
 
-    await _unmount(tester);
+    await _unmount(tester, db);
   });
 }

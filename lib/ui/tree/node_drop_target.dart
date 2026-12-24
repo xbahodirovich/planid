@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:two_dimensional_scrollables/two_dimensional_scrollables.dart';
@@ -10,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../logic/providers.dart';
 import '../../logic/tree_ops.dart';
+import '../shared/adaptive_draggable.dart';
 
 /// Where a dragged node lands relative to the target row.
 enum _DropZone { before, child, after }
@@ -41,11 +41,6 @@ class NodeDropTarget extends ConsumerStatefulWidget {
 class _NodeDropTargetState extends ConsumerState<NodeDropTarget> {
   _DropZone? _zone;
   Timer? _expandTimer;
-
-  static bool get _usesMouse {
-    return const {TargetPlatform.macOS, TargetPlatform.windows, TargetPlatform.linux}
-        .contains(defaultTargetPlatform);
-  }
 
   @override
   void dispose() {
@@ -148,20 +143,9 @@ class _NodeDropTargetState extends ConsumerState<NodeDropTarget> {
           ),
         ),
       );
-      if (_usesMouse) {
-        return Draggable<Node>(
-          data: node,
-          feedback: feedback,
-          childWhenDragging: Opacity(opacity: 0.4, child: child),
-          child: child,
-        );
-      }
-      return LongPressDraggable<Node>(
+      return AdaptiveDraggable<Node>(
         data: node,
         feedback: feedback,
-        // Pointer anchor keeps DragTargetDetails.offset at the finger, so
-        // the drop-zone math matches what the user sees.
-        dragAnchorStrategy: pointerDragAnchorStrategy,
         childWhenDragging: Opacity(opacity: 0.4, child: child),
         child: child,
       );

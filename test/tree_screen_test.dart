@@ -13,8 +13,14 @@ import 'package:planid/logic/tree_ops.dart';
 
 /// Unmounts the app so active drift stream subscriptions (and their
 /// internal timers) are cancelled before the test's timer check runs.
-Future<void> _unmount(WidgetTester tester) async {
+Future<void> _unmount(WidgetTester tester, AppDatabase db) async {
   await tester.pumpWidget(const SizedBox.shrink());
+  // Drain drift's stream-close chain: each cancelled stream query defers
+  // cleanup with a zero-duration timer, and db.close() awaits them all.
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  await db.close();
   await tester.pump(const Duration(seconds: 1));
 }
 
@@ -67,7 +73,7 @@ void main() {
     final roots = siblingsOf(all, null).map((n) => n.title).toList();
     expect(roots, ['Learn piano', 'New item']);
 
-    await _unmount(tester);
+    await _unmount(tester, db);
   });
 
   testWidgets('detail sheet delete offers undo', (tester) async {
@@ -121,7 +127,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Temp item'), findsOneWidget);
 
-    await _unmount(tester);
+    await _unmount(tester, db);
   });
 
   testWidgets('dragging a row below another reorders the siblings',
@@ -159,7 +165,7 @@ void main() {
     final all = await db.select(db.nodes).get();
     expect(siblingsOf(all, null).map((n) => n.id), [b.id, a.id]);
 
-    await _unmount(tester);
+    await _unmount(tester, db);
   });
 
   testWidgets('dropping a parent onto its own child is refused with a note',
@@ -196,6 +202,6 @@ void main() {
     expect(find.textContaining("Can't move"), findsOneWidget);
     expect((await repo.byId(parent.id))!.parentId, isNull);
 
-    await _unmount(tester);
+    await _unmount(tester, db);
   });
 }
