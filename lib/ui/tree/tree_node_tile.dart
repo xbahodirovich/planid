@@ -6,8 +6,8 @@ import '../../core/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../data/model/node.dart';
-import '../../logic/dates.dart';
 import '../../logic/node_visual.dart';
+import '../shared/due_label.dart';
 import '../shared/status_visuals.dart';
 
 /// One row of the tree: chevron, status dot, title, progress, due date.
@@ -89,42 +89,22 @@ class TreeNodeTile extends StatelessWidget {
           Text(
             '${progress.done}/${progress.total}',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: progress.done > 0 ? colors.accent : colors.muted,
+                  color: statusColor(context, kind),
                 ),
           ),
         ],
         if (node.dueDate != null) ...[
           const SizedBox(width: Layout.s3),
           Text(
-            _dueLabel(node.dueDate!),
+            dueLabel(node.dueDate!),
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: _dueColor(context, node.dueDate!, colors),
+                  color: dueColor(context, node.dueDate!),
                 ),
           ),
         ],
         const SizedBox(width: Layout.s2),
       ],
     );
-  }
-
-  String _dueLabel(DateTime due) {
-    final today = dateOnly(DateTime.now());
-    final d = dateOnly(due);
-    if (isSameDay(d, today)) return 'Today';
-    final months = const [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${d.day} ${months[d.month - 1]}';
-  }
-
-  Color _dueColor(BuildContext context, DateTime due, AppColors colors) {
-    final today = dateOnly(DateTime.now());
-    if (isBefore(due, today)) {
-      return Theme.of(context).colorScheme.error;
-    }
-    if (isSameDay(due, today)) return colors.accent;
-    return colors.muted;
   }
 }
 

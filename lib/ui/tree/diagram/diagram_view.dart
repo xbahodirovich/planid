@@ -12,6 +12,7 @@ import '../../../logic/node_visual.dart';
 import '../../../logic/providers.dart';
 import '../../../logic/progress.dart';
 import '../../detail/detail_panel.dart';
+import '../../shared/due_label.dart';
 import '../../shared/node_action_bar.dart';
 import '../../shared/status_visuals.dart';
 import 'diagram_node_drop_target.dart';
@@ -180,14 +181,13 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         size: layout.size,
                         painter: _EdgePainter(
                           edges: layout.edges,
-                          edgeColors: [
+                          edgeColors: {
                             for (final item in layout.nodes)
-                              if (item.parent != null)
-                                statusColor(
-                                  context,
-                                  visualKindFor(item.node, widget.nodes),
-                                ),
-                          ],
+                              item.node.id: statusColor(
+                                context,
+                                visualKindFor(item.node, widget.nodes),
+                              ),
+                          },
                           selectedId: selectedId,
                         ),
                       ),
@@ -287,7 +287,7 @@ class _EdgePainter extends CustomPainter {
   });
 
   final List<DiagramEdge> edges;
-  final List<Color> edgeColors;
+  final Map<String, Color> edgeColors;
   final String? selectedId;
 
   @override
@@ -296,10 +296,8 @@ class _EdgePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
 
-    for (var i = 0; i < edges.length; i++) {
-      final edge = edges[i];
-      paint.color =
-          i < edgeColors.length ? edgeColors[i] : const Color(0xFF6B6A63);
+    for (final edge in edges) {
+      paint.color = edgeColors[edge.toNodeId] ?? const Color(0xFF6B6A63);
       paint.strokeWidth = edge.toNodeId == selectedId ? 2.5 : 1.5;
       final path = Path()
         ..moveTo(edge.from.dx, edge.from.dy)
@@ -351,18 +349,20 @@ class _DiagramCard extends StatelessWidget {
     final kindColor = statusColor(context, kind);
 
     return Material(
-      color: colors.surface,
+      color: selected
+          ? Color.lerp(colors.surface, colors.text, 0.04)
+          : colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Layout.radiusCard),
         side: BorderSide(
-          color: selected ? colors.accent : kindColor,
-          width: selected ? 1.5 : 1.5,
+          color: selected ? colors.text : kindColor,
+          width: selected ? 2.0 : 1.5,
         ),
       ),
       elevation: 0,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Layout.radiusCard),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -388,6 +388,14 @@ class _DiagramCard extends StatelessWidget {
                       style:
                           Theme.of(context).textTheme.labelMedium?.copyWith(
                                 color: kindColor,
+                              ),
+                    )
+                  else if (node.dueDate != null)
+                    Text(
+                      dueLabel(node.dueDate!),
+                      style:
+                          Theme.of(context).textTheme.labelMedium?.copyWith(
+                                color: dueColor(context, node.dueDate!),
                               ),
                     ),
                   if (hasChildren)

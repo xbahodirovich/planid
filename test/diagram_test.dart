@@ -305,4 +305,45 @@ void main() {
 
     await unmountApp(tester, db);
   });
+
+  testWidgets('selected diagram card border differs from in-progress accent',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final goal = await repo.create(title: 'Active Goal', type: NodeType.goal);
+    final child = await repo.create(
+      title: 'Working',
+      parentId: goal.id,
+      dueDate: DateTime.now(),
+    );
+    await repo.setStatus(child.id, NodeStatus.inProgress);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    // Unselected card has radius 12 and in-progress terracotta border.
+    final cardFinder = find.ancestor(
+      of: find.text('Active Goal'),
+      matching: find.byType(Material),
+    ).first;
+    final unselectedShape =
+        tester.widget<Material>(cardFinder).shape! as RoundedRectangleBorder;
+    expect(unselectedShape.borderRadius, BorderRadius.circular(12));
+    expect(unselectedShape.side.color, const Color(0xFFC6613F));
+
+    // Selecting it changes the border away from accent so it stands out.
+    await tester.tap(find.text('Active Goal'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final selectedShape =
+        tester.widget<Material>(cardFinder).shape! as RoundedRectangleBorder;
+    expect(selectedShape.side.color, const Color(0xFF1F1E1D));
+    expect(selectedShape.side.width, 2.0);
+    expect(find.text('Today'), findsWidgets);
+
+    await unmountApp(tester, db);
+  });
 }

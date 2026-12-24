@@ -263,7 +263,7 @@ class _ZoneOverlay extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(Layout.radiusCard),
         border: Border.all(color: color, width: 2),
       ),
       child: Align(
