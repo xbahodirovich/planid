@@ -117,11 +117,84 @@ void main() {
 
     // Undo restores it — wait for the snackbar entrance to finish.
     await tester.pump(const Duration(seconds: 1));
-    // ignore: avoid_print
-    print('UNDO FINDER: ${find.text('Undo').evaluate().length}');
     await tester.tap(find.text('Undo'), warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Temp item'), findsOneWidget);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('dragging a row below another reorders the siblings',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final a = await repo.create(title: 'Alpha');
+    final b = await repo.create(title: 'Beta');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const PlanidApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    // Widget tests run as Android: rows use LongPressDraggable.
+    // +70 from Alpha's center lands in Beta's lower edge (after-zone).
+    final from = tester.getCenter(find.text('Alpha'));
+    final gesture = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 600)); // long-press delay
+    await gesture.moveBy(const Offset(0, 70));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final all = await db.select(db.nodes).get();
+    expect(siblingsOf(all, null).map((n) => n.id), [b.id, a.id]);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('dropping a parent onto its own child is refused with a note',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final parent = await repo.create(title: 'Parent');
+    await repo.create(title: 'Child', parentId: parent.id);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const PlanidApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    // Parent (row 0) onto Child (row 1, middle = child zone).
+    final from = tester.getCenter(find.text('Parent'));
+    final gesture = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveBy(const Offset(0, 45));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining("Can't move"), findsOneWidget);
+    expect((await repo.byId(parent.id))!.parentId, isNull);
 
     await _unmount(tester);
   });

@@ -13,6 +13,7 @@ import '../../logic/progress.dart';
 import '../detail/detail_panel.dart';
 import '../shared/empty_state.dart';
 import '../shared/feedback.dart';
+import 'node_drop_target.dart';
 import 'tree_builder.dart';
 import 'tree_node_tile.dart';
 
@@ -146,11 +147,17 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                     padding: const EdgeInsets.only(right: Layout.s3),
                     child: SizedBox(
                       width: tileWidth,
-                      child: TreeNodeTile(
+                      height: 44,
+                      child: NodeDropTarget(
                         treeNode: treeNode,
-                        selected: node.id == selectedId,
-                        progress: leafProgress(nodes, node.id),
-                        onCycleStatus: () => _cycleStatus(node),
+                        allNodes: nodes,
+                        onExpandTarget: () => _controller.toggleNode(treeNode),
+                        child: TreeNodeTile(
+                          treeNode: treeNode,
+                          selected: node.id == selectedId,
+                          progress: leafProgress(nodes, node.id),
+                          onCycleStatus: () => _cycleStatus(node),
+                        ),
                       ),
                     ),
                   );

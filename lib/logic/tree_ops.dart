@@ -62,6 +62,21 @@ List<Node> descendantsFrom(List<Node> nodes, String id) {
   return result;
 }
 
+/// Drop index for moving [draggedId] just before/after [targetId] among
+/// [siblings]. Accounts for the dragged node leaving its current slot, so
+/// 'before target' stays a no-op when it is already directly above.
+int dropIndex(
+  List<Node> siblings,
+  String draggedId,
+  String targetId, {
+  required bool before,
+}) {
+  final without = siblings.where((n) => n.id != draggedId).toList();
+  final targetIndex = without.indexWhere((n) => n.id == targetId);
+  if (targetIndex == -1) return without.length;
+  return before ? targetIndex : targetIndex + 1;
+}
+
 /// Index of [id] among its siblings, or -1 when unknown.
 int indexOf(List<Node> nodes, String id) {
   final node = nodes.where((n) => n.id == id).firstOrNull;

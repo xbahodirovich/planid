@@ -112,6 +112,32 @@ void main() {
     });
   });
 
+  group('dropIndex', () {
+    test('before target is a no-op when already directly above it', () {
+      final siblings = siblingsOf(_tree, 'goal'); // a, b, c
+      expect(
+        dropIndex(siblings, 'a', 'b', before: true),
+        0,
+      ); // [a, b, c] unchanged
+    });
+
+    test('after target moves below it', () {
+      final siblings = siblingsOf(_tree, 'goal');
+      expect(dropIndex(siblings, 'a', 'b', before: false), 1); // [b, a, c]
+    });
+
+    test('moving up accounts for the freed slot', () {
+      final siblings = siblingsOf(_tree, 'goal'); // a, b, c
+      // Move c before a: without c the target a is still at 0.
+      expect(dropIndex(siblings, 'c', 'a', before: true), 0);
+    });
+
+    test('target from another parent list appends gracefully', () {
+      final siblings = siblingsOf(_tree, 'goal');
+      expect(dropIndex(siblings, 'b1a', 'b', before: false), 2); // a, b, +1
+    });
+  });
+
   group('indexOf', () {
     test('finds the position among siblings', () {
       expect(indexOf(_tree, 'b'), 1);
