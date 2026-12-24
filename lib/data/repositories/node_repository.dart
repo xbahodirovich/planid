@@ -84,6 +84,79 @@ class NodeRepository {
     );
   }
 
+  /// Creates a sibling directly above [id].
+  Future<Node> createSiblingBefore(
+    String id, {
+    String title = 'New item',
+    NodeType? type,
+  }) async {
+    final all = await _dao.allNodes();
+    final node = _find(all, id);
+    if (node == null) {
+      return create(title: title, type: type ?? NodeType.task);
+    }
+    final siblings = siblingsOf(all, node.parentId);
+    final idx = siblings.indexWhere((n) => n.id == id);
+    return create(
+      title: title,
+      parentId: node.parentId,
+      type: type ?? node.type,
+      index: idx,
+    );
+  }
+
+  /// Inserts a step between [parentId] and [childId]: the step takes the
+  /// child's slot, the child moves under the step. The child's whole
+  /// subtree moves with it.
+  Future<Node> insertBetween({
+    required String parentId,
+    required String childId,
+    String title = 'New step',
+  }) async {
+    final all = await _dao.allNodes();
+    final child = _find(all, childId);
+    final parent = _find(all, parentId);
+    if (child == null || parent == null) {
+      throw StateError('Unknown nodes for insertBetween');
+    }
+    if (child.parentId != parentId) {
+      throw ArgumentError('childId is not a direct child of parentId');
+    }
+    if (!canMoveTo(all, childId, null) || parent.id == childId) {
+      throw ArgumentError('Invalid insertBetween arguments');
+    }
+
+    final siblings = siblingsOf(all, parentId);
+    final idx = siblings.indexWhere((n) => n.id == childId);
+    final step = await create(
+      title: title,
+      parentId: parentId,
+      type: NodeType.step,
+      index: idx,
+    );
+    await moveNode(childId, newParentId: step.id, index: 0);
+    return (await byId(step.id))!;
+  }
+
+  /// Turns [id] into a step whose children are [lines] — one task per
+  /// non-empty line, appended after any existing children.
+  Future<List<Node>> splitIntoSubtasks(String id, List<String> lines) async {
+    final tasks = lines.map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+    if (tasks.isEmpty) return const [];
+
+    final node = await byId(id);
+    if (node == null) throw StateError('Unknown node: $id');
+
+    await updateFields(id, type: NodeType.step);
+    final created = <Node>[];
+    for (final title in tasks) {
+      created.add(
+        await create(title: title, parentId: id, type: NodeType.task),
+      );
+    }
+    return created;
+  }
+
   // ---------- update ----------
 
   Future<void> updateFields(

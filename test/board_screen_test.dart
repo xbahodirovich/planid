@@ -1,29 +1,9 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:planid/app.dart';
-import 'package:planid/data/database/database.dart';
 import 'package:planid/data/model/node.dart';
 import 'package:planid/data/repositories/node_repository.dart';
-import 'package:planid/logic/providers.dart';
-
-ProviderScope _app(AppDatabase db) => ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db)],
-      child: const PlanidApp(),
-    );
-
-Future<void> _unmount(WidgetTester tester, AppDatabase db) async {
-  await tester.pumpWidget(const SizedBox.shrink());
-  // Drain drift's stream-close chain: each cancelled stream query defers
-  // cleanup with a zero-duration timer, and db.close() awaits them all.
-  for (var i = 0; i < 4; i++) {
-    await tester.pump(const Duration(seconds: 1));
-  }
-  await db.close();
-  await tester.pump(const Duration(seconds: 1));
-}
+import 'helpers/pump_app.dart';
 
 void main() {
   testWidgets('board shows leaf cards grouped by status with parent names',
@@ -32,7 +12,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
 
@@ -46,7 +26,7 @@ void main() {
     // A root task too — leaves show without a parent line.
     await repo.create(title: 'Buy a notebook');
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Board').last);
     await tester.pumpAndSettle();
@@ -60,7 +40,7 @@ void main() {
     // The parent goal itself is not a leaf and must not appear.
     expect(find.text('Learn piano'), findsNothing);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('dragging a card between columns changes its status',
@@ -69,12 +49,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
     final task = await repo.create(title: 'Water the plants');
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Board').last);
     await tester.pumpAndSettle();
@@ -90,18 +70,18 @@ void main() {
 
     expect((await repo.byId(task.id))!.status, NodeStatus.inProgress);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('phones build board pages lazily and show the last one',
       (tester) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
     final done = await repo.create(title: 'Finished thing');
     await repo.setStatus(done.id, NodeStatus.done);
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Board').last);
     await tester.pumpAndSettle();
@@ -119,6 +99,6 @@ void main() {
 
     expect(find.text('Finished thing'), findsOneWidget);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 }

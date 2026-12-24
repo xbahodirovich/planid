@@ -1,27 +1,9 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:planid/app.dart';
-import 'package:planid/data/database/database.dart';
 import 'package:planid/data/repositories/node_repository.dart';
-import 'package:planid/logic/providers.dart';
+import 'helpers/pump_app.dart';
 import 'package:planid/logic/tree_ops.dart';
-
-ProviderScope _app(AppDatabase db) => ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db)],
-      child: const PlanidApp(),
-    );
-
-Future<void> _unmount(WidgetTester tester, AppDatabase db) async {
-  await tester.pumpWidget(const SizedBox.shrink());
-  for (var i = 0; i < 4; i++) {
-    await tester.pump(const Duration(seconds: 1));
-  }
-  await db.close();
-  await tester.pump(const Duration(seconds: 1));
-}
 
 void main() {
   testWidgets('calendar shows a day list and adds items due that day',
@@ -30,7 +12,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
 
@@ -38,7 +20,7 @@ void main() {
     final due = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
     await repo.create(title: 'Dentist', dueDate: due);
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Calendar').last);
     await tester.pumpAndSettle();
@@ -68,7 +50,7 @@ void main() {
     expect(created.dueDate!.month, due.month);
     expect(siblingsOf(all, null).length, 2);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('calendar shows the week/month format toggle', (tester) async {
@@ -76,10 +58,10 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Calendar').last);
     await tester.pumpAndSettle();
@@ -88,6 +70,6 @@ void main() {
     expect(find.text('Nothing scheduled yet.'), findsOneWidget);
     expect(find.text('Plan something'), findsOneWidget);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 }

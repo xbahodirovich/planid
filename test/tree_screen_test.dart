@@ -1,31 +1,16 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:planid/app.dart';
-import 'package:planid/data/database/database.dart';
 import 'package:planid/data/model/node.dart';
 import 'package:planid/data/repositories/node_repository.dart';
-import 'package:planid/logic/providers.dart';
+import 'helpers/pump_app.dart';
 import 'package:planid/ui/tree/diagram/diagram_view.dart';
 import 'package:planid/ui/tree/tree_list_view.dart';
 import 'package:planid/logic/tree_ops.dart';
 
 /// Unmounts the app so active drift stream subscriptions (and their
 /// internal timers) are cancelled before the test's timer check runs.
-Future<void> _unmount(WidgetTester tester, AppDatabase db) async {
-  await tester.pumpWidget(const SizedBox.shrink());
-  // Drain drift's stream-close chain: each cancelled stream query defers
-  // cleanup with a zero-duration timer, and db.close() awaits them all.
-  for (var i = 0; i < 4; i++) {
-    await tester.pump(const Duration(seconds: 1));
-  }
-  await db.close();
-  await tester.pump(const Duration(seconds: 1));
-}
-
 void main() {
   testWidgets('tree lists items, indents with Tab, adds siblings with Enter',
       (tester) async {
@@ -33,19 +18,14 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
 
     final goal = await repo.create(title: 'Learn piano', type: NodeType.goal);
     await repo.create(title: 'Practice scales', parentId: goal.id);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
-        child: const PlanidApp(),
-      ),
-    );
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
 
     // Switch to the Tree screen via the sidebar; the drag tests exercise
@@ -78,7 +58,7 @@ void main() {
     final roots = siblingsOf(all, null).map((n) => n.title).toList();
     expect(roots, ['Learn piano', 'New item']);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('detail sheet delete offers undo', (tester) async {
@@ -86,17 +66,12 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
     await repo.create(title: 'Temp item');
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
-        child: const PlanidApp(),
-      ),
-    );
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
 
     // Narrow layout: switch to Tree via the bottom bar.
@@ -111,15 +86,15 @@ void main() {
     expect(find.text('Delete'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Delete'),
-      100,
+      200,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('Delete'), warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 500));
 
-    // Confirm in the dialog, then let the dialog close, the delete land,
-    // the sheet close, and the tree rebuild.
+    // Confirm in the dialog (once fully animated in), then let it close,
+    // the delete land, the sheet close, and the tree rebuild.
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pump(const Duration(milliseconds: 700));
 
@@ -132,7 +107,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Temp item'), findsOneWidget);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('dragging a row below another reorders the siblings',
@@ -141,18 +116,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
     final a = await repo.create(title: 'Alpha');
     final b = await repo.create(title: 'Beta');
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
-        child: const PlanidApp(),
-      ),
-    );
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tree').last);
     await tester.pumpAndSettle();
@@ -180,7 +150,7 @@ void main() {
     final all = await db.select(db.nodes).get();
     expect(siblingsOf(all, null).map((n) => n.id), [b.id, a.id]);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('dropping a parent onto its own child is refused with a note',
@@ -189,18 +159,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
     final parent = await repo.create(title: 'Parent');
     await repo.create(title: 'Child', parentId: parent.id);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
-        child: const PlanidApp(),
-      ),
-    );
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tree').last);
     await tester.pumpAndSettle();
@@ -219,6 +184,6 @@ void main() {
     expect(find.textContaining("Can't move"), findsOneWidget);
     expect((await repo.byId(parent.id))!.parentId, isNull);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 }

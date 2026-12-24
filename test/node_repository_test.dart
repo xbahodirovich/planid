@@ -214,4 +214,74 @@ void main() {
     await repo.deleteWithDescendants(a.id);
     expect(await nodes(), isEmpty);
   });
+
+  test('insertBetween slots a step in front of the child', () async {
+    final goal = await repo.create(title: 'goal');
+    final child = await repo.create(title: 'child', parentId: goal.id);
+    await repo.create(title: 'sibling', parentId: goal.id);
+
+    final step = await repo.insertBetween(
+      parentId: goal.id,
+      childId: child.id,
+    );
+
+    expect(step.type, NodeType.step);
+    expect(step.parentId, goal.id);
+
+    final all = await nodes();
+    expect(siblingsOf(all, goal.id).map((n) => n.title),
+        ['New step', 'sibling']);
+    expect(
+      siblingsOf(all, step.id).map((n) => n.title),
+      ['child'],
+    );
+    expect(
+      (await repo.byId(child.id))!.parentId,
+      step.id,
+    );
+  });
+
+  test('insertBetween rejects a child from another parent', () async {
+    final p1 = await repo.create(title: 'p1');
+    final p2 = await repo.create(title: 'p2');
+    final other = await repo.create(title: 'other', parentId: p2.id);
+
+    await expectLater(
+      repo.insertBetween(parentId: p1.id, childId: other.id),
+      throwsArgumentError,
+    );
+  });
+
+  test('splitIntoSubtasks turns the node into a step with children',
+      () async {
+    final node = await repo.create(title: 'Big task');
+    await repo.create(title: 'existing child', parentId: node.id);
+
+    final created = await repo.splitIntoSubtasks(node.id, [
+      ' first line ',
+      '',
+      'second line',
+    ]);
+
+    expect(created.map((n) => n.title), ['first line', 'second line']);
+    final updated = (await repo.byId(node.id))!;
+    expect(updated.type, NodeType.step);
+    for (final task in created) {
+      expect(task.parentId, node.id);
+      expect(task.type, NodeType.task);
+    }
+    // Existing children stay ahead of the new ones.
+    final all = await nodes();
+    expect(
+      siblingsOf(all, node.id).map((n) => n.title),
+      ['existing child', 'first line', 'second line'],
+    );
+  });
+
+  test('splitIntoSubtasks ignores blank lines and no-ops on empty input',
+      () async {
+    final node = await repo.create(title: 'a');
+    expect(await repo.splitIntoSubtasks(node.id, ['  ', '']), isEmpty);
+    expect((await repo.byId(node.id))!.type, NodeType.task);
+  });
 }

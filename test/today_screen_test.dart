@@ -1,27 +1,9 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:planid/app.dart';
-import 'package:planid/data/database/database.dart';
 import 'package:planid/data/model/node.dart';
 import 'package:planid/data/repositories/node_repository.dart';
-import 'package:planid/logic/providers.dart';
-
-ProviderScope _app(AppDatabase db) => ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db)],
-      child: const PlanidApp(),
-    );
-
-Future<void> _unmount(WidgetTester tester, AppDatabase db) async {
-  await tester.pumpWidget(const SizedBox.shrink());
-  for (var i = 0; i < 4; i++) {
-    await tester.pump(const Duration(seconds: 1));
-  }
-  await db.close();
-  await tester.pump(const Duration(seconds: 1));
-}
+import 'helpers/pump_app.dart';
 
 void main() {
   testWidgets('today shows overdue, due today, in progress and inbox',
@@ -30,7 +12,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
     final repo = NodeRepository(db);
 
@@ -46,7 +28,7 @@ void main() {
     final finished = await repo.create(title: 'Old done thing');
     await repo.setStatus(finished.id, NodeStatus.done);
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
 
     expect(find.text('Overdue'), findsOneWidget);
@@ -60,7 +42,7 @@ void main() {
     // Done items stay off Today.
     expect(find.text('Old done thing'), findsNothing);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('quick capture adds an undated root item to Inbox',
@@ -69,10 +51,10 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -90,7 +72,7 @@ void main() {
     expect(find.text('Inbox'), findsOneWidget);
     expect(find.text('Buy stamps'), findsOneWidget);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 
   testWidgets('today shows the calm empty state when nothing is due',
@@ -99,15 +81,15 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final db = createTestDatabase();
     addTearDown(db.close);
 
-    await tester.pumpWidget(_app(db));
+    await tester.pumpWidget(appWith(db));
     await tester.pumpAndSettle();
 
     expect(find.text('Nothing due today. Enjoy the calm.'), findsOneWidget);
     expect(find.text('Add an item'), findsOneWidget);
 
-    await _unmount(tester, db);
+    await unmountApp(tester, db);
   });
 }

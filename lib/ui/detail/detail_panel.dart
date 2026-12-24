@@ -11,6 +11,7 @@ import '../../data/model/node.dart';
 import '../../data/repositories/node_repository.dart';
 import '../../logic/providers.dart';
 import '../shared/delete_flow.dart';
+import '../shared/node_action_bar.dart';
 
 /// Opens the detail for a node: selecting is enough on wide screens (the
 /// side panel shows it); narrow screens get a bottom sheet.
@@ -213,6 +214,8 @@ class _NodeDetailState extends ConsumerState<NodeDetail> {
     final form = ListView(
       padding: const EdgeInsets.all(Layout.s6),
       children: [
+        NodeActionBar(node: node),
+        const SizedBox(height: Layout.s4),
         TextField(
           controller: _titleController,
           focusNode: _titleFocus,

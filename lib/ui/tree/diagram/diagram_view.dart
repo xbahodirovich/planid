@@ -8,6 +8,7 @@ import '../../../logic/diagram_layout.dart';
 import '../../../logic/providers.dart';
 import '../../../logic/progress.dart';
 import '../../detail/detail_panel.dart';
+import '../../shared/node_action_bar.dart';
 
 /// Pan/zoom canvas: goals branch right, connectors curve between nodes.
 class DiagramView extends ConsumerStatefulWidget {
@@ -72,7 +73,10 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
               maxScale: 3,
               child: SizedBox(
                 width: layout.size.width,
-                height: layout.size.height,
+                // Extra room below so the selected node's action bar stays
+                // inside the canvas and remains tappable.
+                height:
+                    layout.size.height + (selectedId == null ? 0 : 64),
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -89,7 +93,7 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         ),
                       ),
                     ),
-                    for (final item in layout.nodes)
+                    for (final item in layout.nodes) ...[
                       Positioned(
                         left: item.left,
                         top: item.top,
@@ -115,6 +119,14 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                           },
                         ),
                       ),
+                      // Action bar under the selected node.
+                      if (item.node.id == selectedId)
+                        Positioned(
+                          left: item.left,
+                          top: item.bottom + 4,
+                          child: NodeActionBar(node: item.node, compact: true),
+                        ),
+                    ],
                   ],
                 ),
               ),

@@ -10,6 +10,7 @@ import '../board/board_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../detail/detail_panel.dart';
 import '../recent/recent_screen.dart';
+import '../shared/create_dialog.dart';
 import '../today/today_screen.dart';
 import '../tree/tree_screen.dart';
 
@@ -31,9 +32,13 @@ class AppShell extends ConsumerWidget {
 
     void select(int i) => ref.read(screenIndexProvider.notifier).select(i);
     void newItem() {
-      // New always lands in the quick-capture field on Today.
-      select(0);
-      ref.read(quickCaptureFocusTickProvider.notifier).bump();
+      // On Today: the quick-capture field takes focus (fast task path).
+      // Elsewhere: the create dialog, which includes the type chooser.
+      if (ref.read(screenIndexProvider) == 0) {
+        ref.read(quickCaptureFocusTickProvider.notifier).bump();
+      } else {
+        createItemViaDialog(context, ref);
+      }
     }
 
     return CallbackShortcuts(
