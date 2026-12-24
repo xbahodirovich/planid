@@ -1,0 +1,8 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Store DateTime as ISO-8601 text: sub-second precision and
+          # timezone-safe values for createdAt/updatedAt/dueDate.
+          store_date_time_values_as_text: true

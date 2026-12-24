@@ -1,5 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/database/database.dart';
+import '../data/model/node.dart';
+import '../data/repositories/node_repository.dart';
+import 'dates.dart';
+
 /// The four main screens, in display order.
 enum Screen { today, tree, board, calendar }
 
@@ -16,3 +21,93 @@ class ScreenIndexNotifier extends Notifier<int> {
 
 final screenIndexProvider =
     NotifierProvider<ScreenIndexNotifier, int>(ScreenIndexNotifier.new);
+
+/// Opened database. Tests override this with an in-memory instance.
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final nodeRepositoryProvider = Provider<NodeRepository>(
+  (ref) => NodeRepository(ref.watch(databaseProvider)),
+);
+
+/// Live stream of every node — the single source all screens read from.
+final allNodesProvider = StreamProvider<List<Node>>(
+  (ref) => ref.watch(nodeRepositoryProvider).watchAll(),
+);
+
+/// Id of the node shown in the detail panel / bottom sheet.
+class SelectedNodeNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void select(String? id) => state = id;
+}
+
+final selectedNodeIdProvider =
+    NotifierProvider<SelectedNodeNotifier, String?>(SelectedNodeNotifier.new);
+
+/// Rows of the most recent deletion, kept until Undo is used or replaced.
+class UndoNotifier extends Notifier<List<Node>?> {
+  @override
+  List<Node>? build() => null;
+
+  void stash(List<Node> rows) => state = rows;
+
+  void clear() => state = null;
+}
+
+final undoProvider = NotifierProvider<UndoNotifier, List<Node>?>(UndoNotifier.new);
+
+List<Node> _nodes(Ref ref) =>
+    ref.watch(allNodesProvider).value ?? const <Node>[];
+
+/// Items due after today and not done, oldest due date first.
+final overdueProvider = Provider<List<Node>>((ref) {
+  final today = dateOnly(DateTime.now());
+  final nodes = _nodes(ref)
+      .where((n) =>
+          n.dueDate != null &&
+          isBefore(n.dueDate!, today) &&
+          n.status != NodeStatus.done)
+      .toList()
+    ..sort((a, b) => a.dueDate!.compareTo(b.dueDate!));
+  return nodes;
+});
+
+/// Items due today and not done.
+final dueTodayProvider = Provider<List<Node>>((ref) {
+  final today = dateOnly(DateTime.now());
+  return _nodes(ref)
+      .where((n) =>
+          n.dueDate != null &&
+          isSameDay(n.dueDate!, today) &&
+          n.status != NodeStatus.done)
+      .toList();
+});
+
+/// Items currently in progress.
+final inProgressProvider = Provider<List<Node>>((ref) {
+  return _nodes(ref)
+      .where((n) => n.status == NodeStatus.inProgress)
+      .toList();
+});
+
+/// Undated root items with status todo — captured without a date.
+final inboxProvider = Provider<List<Node>>((ref) {
+  return _nodes(ref)
+      .where((n) =>
+          n.parentId == null &&
+          n.dueDate == null &&
+          n.status == NodeStatus.todo)
+      .toList();
+});
+
+/// Items without children — the only things shown on the board.
+final leafNodesProvider = Provider<List<Node>>((ref) {
+  final nodes = _nodes(ref);
+  final parentIds = nodes.map((n) => n.parentId).toSet();
+  return nodes.where((n) => !parentIds.contains(n.id)).toList();
+});
