@@ -56,7 +56,7 @@ void main() {
 
     // Add child creates immediately and selects it for renaming.
     await tester.tap(find.byTooltip('Add child').first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
 
     final all = await db.select(db.nodes).get();
     final child = all.firstWhere((n) => n.title == 'New item');
@@ -66,6 +66,204 @@ void main() {
       find.widgetWithText(TextField, 'New item'),
       findsOneWidget,
     ); // selected in the detail panel, ready to rename
+    final editable = find.descendant(
+      of: find.widgetWithText(TextField, 'New item'),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('adding a child expands a collapsed parent', (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final goal = await repo.create(title: 'Learn piano', type: NodeType.goal);
+    await repo.create(title: 'Existing', parentId: goal.id);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    // Collapse the goal so Existing disappears.
+    await tester.tap(find.byIcon(Icons.expand_less));
+    await tester.pumpAndSettle();
+    expect(find.text('Existing'), findsNothing);
+
+    // Select goal and add child -> parent expands, both children appear.
+    await tester.tap(find.text('Learn piano'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Add child').first);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Existing'), findsOneWidget);
+    expect(find.text('New item'), findsWidgets);
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('rightmost diagram action bar delete button works with undo',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final root = await repo.create(title: 'Root', type: NodeType.goal);
+    final mid = await repo.create(title: 'Middle', parentId: root.id);
+    await repo.create(title: 'Leaf', parentId: mid.id);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Leaf'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Delete from the diagram card's action bar (rightmost column).
+    await tester.tap(find.byTooltip('Delete').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Leaf'), findsNothing);
+    expect(find.textContaining('Deleted'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Undo'), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Leaf'), findsOneWidget);
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('diagram action bar supports insert step, split, and add above',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final goal = await repo.create(title: 'Goal', type: NodeType.goal);
+    final child = await repo.create(title: 'Child', parentId: goal.id);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    // Insert step between Goal and Child.
+    await tester.tap(find.text('Child'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester
+        .tap(find.byTooltip('Insert step between parent and this item').first);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final afterInsert = await db.select(db.nodes).get();
+    final step = afterInsert.firstWhere((n) => n.title == 'New step');
+    expect(step.parentId, goal.id);
+    expect(afterInsert.firstWhere((n) => n.id == child.id).parentId, step.id);
+
+    // Split step into subtasks.
+    await tester.tap(find.byTooltip('Split into subtasks').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'One task per line'),
+      'Alpha\nBeta',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Split'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Alpha'), findsWidgets);
+    expect(find.text('Beta'), findsWidgets);
+
+    // Re-fit after splitting deeper so the new column is inside the viewport.
+    await tester.tap(find.byIcon(Icons.fit_screen_outlined));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Add task above Alpha.
+    await tester.tap(find.text('Alpha').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Add task above').first);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final afterAbove = await db.select(db.nodes).get();
+    final kids = afterAbove.where((n) => n.parentId == step.id).toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    expect(
+      kids.map((n) => n.title),
+      ['Child', 'New item', 'Alpha', 'Beta'],
+    );
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('diagram tap restores tree focus and ignores text editing keys',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    await repo.create(title: 'Alpha', type: NodeType.goal);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    // Tap card -> edit title in detail panel (text field gets focus).
+    await tester.tap(find.text('Alpha'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(TextField, 'Alpha'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Pressing Enter while editing title must not add a sibling.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(await db.select(db.nodes).get(), hasLength(1));
+
+    // Tapping diagram card restores tree focus so Enter adds a sibling.
+    await tester.tap(find.text('Alpha').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(await db.select(db.nodes).get(), hasLength(2));
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('narrow detail sheet follows newly added child and focuses title',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    await repo.create(title: 'Goal', type: NodeType.goal);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Goal'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.byTooltip('Add child'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final editable = find.descendant(
+      of: find.widgetWithText(TextField, 'New item'),
+      matching: find.byType(EditableText),
+    );
+    expect(editable, findsOneWidget);
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+
+    await unmountApp(tester, db);
   });
 
   testWidgets('the type chooser in the create dialog persists', (tester) async {

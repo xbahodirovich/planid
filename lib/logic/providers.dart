@@ -122,6 +122,24 @@ class SelectedNodeNotifier extends Notifier<String?> {
 final selectedNodeIdProvider =
     NotifierProvider<SelectedNodeNotifier, String?>(SelectedNodeNotifier.new);
 
+/// Node id whose detail title field should receive focus as soon as it
+/// renders in the detail panel or bottom sheet.
+class PendingTitleFocusNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void request(String id) => state = id;
+
+  void clear(String id) {
+    if (state == id) state = null;
+  }
+}
+
+final pendingTitleFocusIdProvider =
+    NotifierProvider<PendingTitleFocusNotifier, String?>(
+  PendingTitleFocusNotifier.new,
+);
+
 /// Rows of the most recent deletion, kept until Undo is used or replaced.
 class UndoNotifier extends Notifier<List<Node>?> {
   @override

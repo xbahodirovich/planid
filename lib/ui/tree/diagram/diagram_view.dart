@@ -14,9 +14,10 @@ import '../../shared/status_visuals.dart';
 
 /// Pan/zoom canvas: goals branch right, connectors curve between nodes.
 class DiagramView extends ConsumerStatefulWidget {
-  const DiagramView({super.key, required this.nodes});
+  const DiagramView({super.key, required this.nodes, this.onNodeActivated});
 
   final List<Node> nodes;
+  final void Function(String nodeId)? onNodeActivated;
 
   @override
   ConsumerState<DiagramView> createState() => _DiagramViewState();
@@ -34,11 +35,17 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
 
   void _fitToScreen(Size contentSize, Size viewportSize) {
     if (contentSize == Size.zero) return;
-    final scale = (viewportSize.width / (contentSize.width + 48))
-        .clamp(0.15, viewportSize.height / (contentSize.height + 48))
+    // Reserve room on the right and bottom so the action bar of edge nodes
+    // remains visible and tappable without panning.
+    const padRight = 96.0;
+    const padBottom = 88.0;
+    final scale = (viewportSize.width / (contentSize.width + padRight))
+        .clamp(0.15, viewportSize.height / (contentSize.height + padBottom))
         .clamp(0.15, 1.0);
-    final dx = (viewportSize.width - contentSize.width * scale) / 2;
-    final dy = (viewportSize.height - contentSize.height * scale) / 2;
+    final dx = ((viewportSize.width - (contentSize.width + 48) * scale) / 2)
+        .clamp(16.0, double.infinity);
+    final dy = ((viewportSize.height - (contentSize.height + 48) * scale) / 2)
+        .clamp(16.0, double.infinity);
     _transformation.value = Matrix4.identity()
       ..translateByDouble(dx, dy, 0, 1)
       ..scaleByDouble(scale, scale, 1, 1);
@@ -73,15 +80,18 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
               minScale: 0.1,
               maxScale: 3,
               child: SizedBox(
-                width: layout.size.width,
-                // Extra room below so the selected node's action bar stays
-                // inside the canvas and remains tappable.
-                height:
-                    layout.size.height + (selectedId == null ? 0 : 64),
+                // Extra room right and below so the selected node's action bar
+                // stays inside hit-testable bounds even on edge columns/rows.
+                width: layout.size.width + 180,
+                height: layout.size.height + 64,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Positioned.fill(
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      width: layout.size.width,
+                      height: layout.size.height,
                       child: CustomPaint(
                         size: layout.size,
                         painter: _EdgePainter(
@@ -98,7 +108,7 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         ),
                       ),
                     ),
-                    for (final item in layout.nodes) ...[
+                    for (final item in layout.nodes)
                       Positioned(
                         left: item.left,
                         top: item.top,
@@ -113,6 +123,13 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                           expanded: !ref
                               .watch(treeExpansionProvider)
                               .contains(item.node.id),
+                          onTap: () {
+                            if (widget.onNodeActivated != null) {
+                              widget.onNodeActivated!(item.node.id);
+                            } else {
+                              openNodeDetail(context, ref, item.node.id);
+                            }
+                          },
                           onToggle: () {
                             final collapsed =
                                 ref.read(treeExpansionProvider);
@@ -125,14 +142,15 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                           },
                         ),
                       ),
-                      // Action bar under the selected node.
+                    // Action bar floats above all cards so sibling cards below
+                    // never cover or intercept taps on it.
+                    for (final item in layout.nodes)
                       if (item.node.id == selectedId)
                         Positioned(
                           left: item.left,
                           top: item.bottom + 4,
                           child: NodeActionBar(node: item.node, compact: true),
                         ),
-                    ],
                   ],
                 ),
               ),
@@ -199,7 +217,7 @@ class _EdgePainter extends CustomPainter {
       old.selectedId != selectedId;
 }
 
-class _DiagramCard extends ConsumerWidget {
+class _DiagramCard extends StatelessWidget {
   const _DiagramCard({
     required this.layout,
     required this.nodes,
@@ -207,6 +225,7 @@ class _DiagramCard extends ConsumerWidget {
     required this.progress,
     required this.hasChildren,
     required this.expanded,
+    required this.onTap,
     required this.onToggle,
   });
 
@@ -216,10 +235,11 @@ class _DiagramCard extends ConsumerWidget {
   final ({int done, int total}) progress;
   final bool hasChildren;
   final bool expanded;
+  final VoidCallback onTap;
   final VoidCallback onToggle;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.colors;
     final node = layout.node;
     final kind = visualKindFor(node, nodes);
@@ -236,7 +256,7 @@ class _DiagramCard extends ConsumerWidget {
       ),
       elevation: 0,
       child: InkWell(
-        onTap: () => openNodeDetail(context, ref, node.id),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

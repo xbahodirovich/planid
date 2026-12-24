@@ -40,10 +40,27 @@ Future<void> _showDetailSheet(BuildContext context, String nodeId) {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
-        child: NodeDetail(nodeId: nodeId, inSheet: true),
+        child: _DetailSheetContent(initialNodeId: nodeId),
       ),
     ),
   );
+}
+
+class _DetailSheetContent extends ConsumerWidget {
+  const _DetailSheetContent({required this.initialNodeId});
+
+  final String initialNodeId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedId = ref.watch(selectedNodeIdProvider);
+    final targetId = selectedId ?? initialNodeId;
+    return NodeDetail(
+      key: ValueKey(targetId),
+      nodeId: targetId,
+      inSheet: true,
+    );
+  }
 }
 
 /// Side panel shown next to the content on wide screens.
@@ -209,6 +226,18 @@ class _NodeDetailState extends ConsumerState<NodeDetail> {
 
     final node = matches.single;
     _syncControllers(node);
+    final pendingFocusId = ref.watch(pendingTitleFocusIdProvider);
+    if (pendingFocusId == widget.nodeId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(pendingTitleFocusIdProvider.notifier).clear(widget.nodeId);
+        _titleFocus.requestFocus();
+        _titleController.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _titleController.text.length,
+        );
+      });
+    }
     final colors = context.colors;
 
     final form = ListView(

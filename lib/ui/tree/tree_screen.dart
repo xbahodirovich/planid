@@ -79,13 +79,11 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                     onAction: () => createItemViaDialog(context, ref),
                   );
                 }
-                return CallbackShortcuts(
-                  bindings: _bindings(ref.watch(selectedNodeIdProvider)),
-                  child: Focus(
-                    focusNode: _treeFocus,
-                    autofocus: true,
-                    child: _body(nodes),
-                  ),
+                return Focus(
+                  focusNode: _treeFocus,
+                  autofocus: true,
+                  onKeyEvent: _handleKeyEvent,
+                  child: _body(nodes),
                 );
               },
             ),
@@ -106,7 +104,13 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
       children: [
         Expanded(
           child: effective == TreeViewMode.diagram
-              ? DiagramView(nodes: nodes)
+              ? DiagramView(
+                  nodes: nodes,
+                  onNodeActivated: (nodeId) {
+                    _treeFocus.requestFocus();
+                    openNodeDetail(context, ref, nodeId);
+                  },
+                )
               : TreeListView(
                   nodes: nodes,
                   verticalController: _vertical,
@@ -120,31 +124,49 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     );
   }
 
-  Map<ShortcutActivator, VoidCallback> _bindings(String? selectedId) {
-    return {
-      SingleActivator(LogicalKeyboardKey.enter): () async {
-        if (selectedId == null) {
-          final node =
-              await ref.read(nodeRepositoryProvider).create(title: 'New item');
-          ref.read(selectedNodeIdProvider.notifier).select(node.id);
-          return;
-        }
-        final node = await ref
-            .read(nodeRepositoryProvider)
-            .createSiblingAfter(selectedId);
+  bool _isEditingText() {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return false;
+    return ctx.widget is EditableText ||
+        ctx.findAncestorStateOfType<EditableTextState>() != null;
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!_treeFocus.hasFocus || _isEditingText()) return KeyEventResult.ignored;
+
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+
+    final selectedId = ref.read(selectedNodeIdProvider);
+    if (event.logicalKey == LogicalKeyboardKey.enter && !keyboard.isShiftPressed) {
+      () async {
+        final repo = ref.read(nodeRepositoryProvider);
+        final node = selectedId == null
+            ? await repo.create(title: 'New item')
+            : await repo.createSiblingAfter(selectedId);
         ref.read(selectedNodeIdProvider.notifier).select(node.id);
-      },
-      SingleActivator(LogicalKeyboardKey.tab): () {
-        if (selectedId != null) {
-          ref.read(nodeRepositoryProvider).indent(selectedId);
+      }();
+      return KeyEventResult.handled;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.tab) {
+      if (selectedId != null) {
+        final repo = ref.read(nodeRepositoryProvider);
+        if (keyboard.isShiftPressed) {
+          repo.outdent(selectedId);
+        } else {
+          repo.indent(selectedId);
         }
-      },
-      SingleActivator(LogicalKeyboardKey.tab, shift: true): () {
-        if (selectedId != null) {
-          ref.read(nodeRepositoryProvider).outdent(selectedId);
-        }
-      },
-    };
+      }
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
   }
 }
 

@@ -1,11 +1,13 @@
 # Planid
 
 Personal planning app in Flutter for **macOS and Android** (iOS kept possible).
-Offline-first, single user, no login. One set of items shown three ways:
-**Tree, Board, Calendar**. An idea, goal, step or task is the same object with
-a different type label.
+Offline-first, single user, no login. One set of items shown primarily as
+**Tree, Board, Calendar** (plus **Today** and **Recent**). An idea, goal,
+step or task is the same object with a different type label.
 
-**NOT IN V1:** AI, sync, accounts, notifications.
+**IN V1:** local due-date reminders (`ReminderService` via
+`flutter_local_notifications`).
+**NOT IN V1:** AI, sync, accounts.
 
 ## Data model (drift / SQLite)
 
@@ -33,7 +35,8 @@ streams exposed as providers.
 3. **Board**: To do / In progress / Done, drag and drop, **leaf items only**,
    each card shows its parent's name. On phones, swipe between columns.
 4. **Calendar**: table_calendar, month and week; tap a day to see or add items.
-5. **Detail**: side panel on desktop, bottom sheet on phone.
+5. **Recent**: all items newest-change first (`Cmd+5`).
+6. **Detail**: side panel on desktop, bottom sheet on phone.
 
 ## Design (quiet paper notebook)
 
@@ -48,8 +51,9 @@ Lots of whitespace, few colors, no gradients.
 | border | #E8E6DC | #44433F |
 | accent (terracotta) | #C6613F | #D97757 |
 
-- Accent **only** for primary actions, today, and progress.
-- Fonts (bundled in `assets/fonts/`): Source Serif 4 for headings, Inter for
+- Accent **only** for primary actions, today, and progress (plus `sage` #6F8F6A
+  for done and `deepRed` #B3423A with a dark-mode variant for overdue/error).
+- Fonts (bundled in `assets/fonts/`): Lora for headings, Inter for
   everything else. Scale: 28 / 20 / 15 / 13.
 - Radius 12 for cards, 8 for buttons, 1px borders, almost no shadows.
 - Spacing: multiples of 4; content max width 860.
@@ -61,7 +65,7 @@ Lots of whitespace, few colors, no gradients.
 
 ## Quality bar
 
-- Desktop shortcuts: Cmd+N new item, Cmd+1–4 switch screens.
+- Desktop shortcuts: Cmd+N new item, Cmd+1–5 switch screens.
   Enter adds a sibling, Tab / Shift+Tab indents or outdents — **only when the
   tree has focus and no text field is being edited**.
 - Keep UI (`lib/ui`), data (`lib/data`) and logic (`lib/logic`) strictly
@@ -88,7 +92,7 @@ Lots of whitespace, few colors, no gradients.
   re-enforced in the repository.
 - Board DnD uses Flutter's native Draggable/DragTarget (no extra package).
 - Fonts are static TTFs from official GitHub releases
-  (adobe-fonts/source-serif 4.005R, rsms/inter v4.1) — both OFL.
+  (Lora and Inter v4.1) — both OFL.
 
 ## Build order & status
 
@@ -96,23 +100,24 @@ Lots of whitespace, few colors, no gradients.
        shell, motion, layout helpers, placeholder screens with empty states).
 2. [x] Data: drift schema, DAO, repository, providers, `build_runner`,
        unit tests (progress, tree ops, repository).
-3. [x] Tree: TreeView, keyboard moves (Enter / Tab / Shift+Tab with focus
-       rules), Detail panel (side panel + bottom sheet), delete/undo,
-       drag & drop (reorder + re-parent, descendant guard).
+3. [x] Tree (List + Diagram baseline): TreeView list with drag & drop,
+       keyboard moves (Enter / Tab / Shift+Tab with focus rules), Detail panel
+       (side panel + bottom sheet), delete/undo, pan/zoom diagram with progress
+       colors and node action bar.
 4. [x] Board.
 5. [x] Calendar.
-6. [x] Today + polish (quick capture, sections incl. Inbox, empty states,
-       shortcut pass — Cmd+N focuses quick capture from anywhere).
+6. [x] Today + Recent + Reminders (quick capture, sections incl. Inbox,
+       Recent screen, local due-date notifications, Lora headings, theme toggle).
+7. [ ] Tree diagram drag & drop (reorder, re-parent, drop indicators, Undo) +
+       remaining screen & design polish.
 
 ## Known issues / notes for review
 
-- Widget tests unmount the app via `_unmount(tester, db)` helpers so drift's
+- Widget tests unmount the app via `unmountApp(tester, db)` helpers so drift's
   deferred stream-close timers drain before the fake-async timer check.
 - Synthetic flings (`tester.drag`) can stall a PageView's settle in fake
   async — the phone-board test drives the PageController directly instead.
   A real-device swipe check is on the manual test list.
-- PT Serif lacks U+02BB (oʻ/gʻ modifier) — those glyphs fall back to the
-  system font in that heading variant. Lora and Source Serif 4 are complete.
 
 ## Commands
 

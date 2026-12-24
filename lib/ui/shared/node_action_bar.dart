@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/layout.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
 import '../../data/model/node.dart';
 import '../../logic/providers.dart';
+import '../detail/detail_panel.dart';
 import 'delete_flow.dart';
 
 enum _NodeTypeChoice { idea, goal, step, task }
@@ -22,19 +24,33 @@ class NodeActionBar extends ConsumerWidget {
     final colors = context.colors;
     final repo = ref.read(nodeRepositoryProvider);
 
+    Future<void> focusCreated(String id) async {
+      ref.read(pendingTitleFocusIdProvider.notifier).request(id);
+      final insideSheet =
+          context.findAncestorWidgetOfExactType<NodeDetail>()?.inSheet ?? false;
+      final narrow =
+          MediaQuery.sizeOf(context).width < Layout.sidebarBreakpoint;
+      if (narrow && !insideSheet) {
+        await openNodeDetail(context, ref, id);
+      } else {
+        ref.read(selectedNodeIdProvider.notifier).select(id);
+      }
+    }
+
     Future<void> addChild() async {
+      ref.read(treeExpansionProvider.notifier).expand(node.id);
       final created = await repo.create(
         title: 'New item',
         parentId: node.id,
       );
-      ref.read(selectedNodeIdProvider.notifier).select(created.id);
+      await focusCreated(created.id);
     }
 
     Future<void> addSibling(bool after) async {
       final created = after
           ? await repo.createSiblingAfter(node.id)
           : await repo.createSiblingBefore(node.id);
-      ref.read(selectedNodeIdProvider.notifier).select(created.id);
+      await focusCreated(created.id);
     }
 
     return Material(
@@ -80,7 +96,7 @@ class NodeActionBar extends ConsumerWidget {
                       parentId: node.parentId!,
                       childId: node.id,
                     );
-                    ref.read(selectedNodeIdProvider.notifier).select(step.id);
+                    await focusCreated(step.id);
                   } on ArgumentError {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context)
@@ -118,7 +134,11 @@ class NodeActionBar extends ConsumerWidget {
               ],
               child: Padding(
                 padding: EdgeInsets.all(compact ? 4 : 8),
-                child: Icon(Icons.label_outline, size: 18, color: colors.muted),
+                child: Icon(
+                  Icons.label_outline,
+                  size: compact ? 16 : 18,
+                  color: colors.muted,
+                ),
               ),
             ),
             _Action(
@@ -168,6 +188,7 @@ class NodeActionBar extends ConsumerWidget {
         .read(nodeRepositoryProvider)
         .splitIntoSubtasks(node.id, lines);
     if (created.isNotEmpty && context.mounted) {
+      ref.read(treeExpansionProvider.notifier).expand(node.id);
       ref.read(selectedNodeIdProvider.notifier).select(created.first.id);
     }
   }
@@ -196,11 +217,15 @@ class _Action extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onTap,
+      padding: compact ? const EdgeInsets.all(4) : null,
+      constraints: compact
+          ? const BoxConstraints(minWidth: 32, minHeight: 32)
+          : null,
       icon: Transform.rotate(
         angle: rotation * 3.14159265 / 180,
         child: Icon(
           icon,
-          size: 18,
+          size: compact ? 16 : 18,
           color: error ? Theme.of(context).colorScheme.error : colors.muted,
         ),
       ),

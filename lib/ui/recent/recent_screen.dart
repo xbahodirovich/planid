@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/layout.dart';
 import '../../core/theme/app_colors.dart';
 import '../../logic/providers.dart';
+import '../shared/create_dialog.dart';
 import '../shared/empty_state.dart';
 import '../shared/item_tile.dart';
 
@@ -35,10 +36,11 @@ class RecentScreen extends ConsumerWidget {
               data: (nodes) {
                 final recent = ref.watch(recentProvider);
                 if (recent.isEmpty) {
-                  return const EmptyState(
+                  return EmptyState(
                     icon: Icons.history,
                     message: 'Changes will show up here.',
                     actionLabel: 'New item',
+                    onAction: () => createItemViaDialog(context, ref),
                   );
                 }
                 final timeFormat = DateFormat('d MMM, HH:mm');
