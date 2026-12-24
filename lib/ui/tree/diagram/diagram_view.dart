@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +14,7 @@ import '../../../logic/progress.dart';
 import '../../detail/detail_panel.dart';
 import '../../shared/node_action_bar.dart';
 import '../../shared/status_visuals.dart';
+import 'diagram_node_drop_target.dart';
 
 /// Pan/zoom canvas: goals branch right, connectors curve between nodes.
 class DiagramView extends ConsumerStatefulWidget {
@@ -25,12 +29,88 @@ class DiagramView extends ConsumerStatefulWidget {
 
 class _DiagramViewState extends ConsumerState<DiagramView> {
   final TransformationController _transformation = TransformationController();
+  final GlobalKey _viewportKey = GlobalKey();
   bool _fittedOnce = false;
+  String? _draggingId;
+  Offset? _lastDragGlobalPos;
+  Timer? _autoPanTimer;
+  Size _lastContentSize = Size.zero;
+  Size _lastViewportSize = Size.zero;
 
   @override
   void dispose() {
+    _stopAutoPan();
     _transformation.dispose();
     super.dispose();
+  }
+
+  void _stopAutoPan() {
+    _autoPanTimer?.cancel();
+    _autoPanTimer = null;
+  }
+
+  Offset _edgePanStep() {
+    final pos = _lastDragGlobalPos;
+    final box = _viewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (pos == null || box == null) return Offset.zero;
+    final local = box.globalToLocal(pos);
+    final size = box.size;
+    const edge = 44.0;
+    const maxStep = 14.0;
+
+    double vx = 0;
+    if (local.dx < edge) {
+      vx = maxStep * ((edge - local.dx) / edge).clamp(0.0, 1.0);
+    } else if (local.dx > size.width - edge) {
+      vx = -maxStep * ((local.dx - (size.width - edge)) / edge).clamp(0.0, 1.0);
+    }
+
+    double vy = 0;
+    if (local.dy < edge) {
+      vy = maxStep * ((edge - local.dy) / edge).clamp(0.0, 1.0);
+    } else if (local.dy > size.height - edge) {
+      vy = -maxStep * ((local.dy - (size.height - edge)) / edge).clamp(0.0, 1.0);
+    }
+
+    return Offset(vx, vy);
+  }
+
+  void _updateAutoPan(DragUpdateDetails details) {
+    _lastDragGlobalPos = details.globalPosition;
+    final step = _edgePanStep();
+    if (step == Offset.zero) {
+      _stopAutoPan();
+      return;
+    }
+    _autoPanTimer ??= Timer.periodic(
+      const Duration(milliseconds: 24),
+      (_) => _tickAutoPan(),
+    );
+  }
+
+  void _tickAutoPan() {
+    if (!mounted || _draggingId == null) {
+      _stopAutoPan();
+      return;
+    }
+    final step = _edgePanStep();
+    if (step == Offset.zero) {
+      _stopAutoPan();
+      return;
+    }
+    final m = _transformation.value.clone();
+    final scale = m.getMaxScaleOnAxis();
+    final minTx =
+        _lastViewportSize.width - (_lastContentSize.width + 400) * scale;
+    const maxTx = 400.0;
+    final minTy =
+        _lastViewportSize.height - (_lastContentSize.height + 400) * scale;
+    const maxTy = 400.0;
+    m.storage[12] = (m.storage[12] + step.dx)
+        .clamp(math.min(minTx, maxTx), math.max(minTx, maxTx));
+    m.storage[13] = (m.storage[13] + step.dy)
+        .clamp(math.min(minTy, maxTy), math.max(minTy, maxTy));
+    _transformation.value = m;
   }
 
   void _fitToScreen(Size contentSize, Size viewportSize) {
@@ -61,6 +141,8 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        _lastContentSize = layout.size;
+        _lastViewportSize = constraints.biggest;
         // Fit once, when the diagram first appears.
         if (!_fittedOnce && layout.nodes.isNotEmpty) {
           _fittedOnce = true;
@@ -72,10 +154,12 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
         }
 
         return Stack(
+          key: _viewportKey,
           children: [
             InteractiveViewer(
               transformationController: _transformation,
               constrained: false,
+              panEnabled: _draggingId == null,
               boundaryMargin: const EdgeInsets.all(400),
               minScale: 0.1,
               maxScale: 3,
@@ -114,43 +198,64 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         top: item.top,
                         width: DiagramMetrics.nodeWidth,
                         height: DiagramMetrics.nodeHeight,
-                        child: _DiagramCard(
-                          layout: item,
-                          nodes: widget.nodes,
-                          selected: item.node.id == selectedId,
-                          progress: leafProgress(widget.nodes, item.node.id),
+                        child: DiagramNodeDropTarget(
+                          node: item.node,
+                          allNodes: widget.nodes,
                           hasChildren: _hasChildren(item.node),
                           expanded: !ref
                               .watch(treeExpansionProvider)
                               .contains(item.node.id),
-                          onTap: () {
-                            if (widget.onNodeActivated != null) {
-                              widget.onNodeActivated!(item.node.id);
-                            } else {
-                              openNodeDetail(context, ref, item.node.id);
+                          onExpandTarget: () => ref
+                              .read(treeExpansionProvider.notifier)
+                              .expand(item.node.id),
+                          onDragStarted: () =>
+                              setState(() => _draggingId = item.node.id),
+                          onDragUpdate: _updateAutoPan,
+                          onDragEnded: () {
+                            _stopAutoPan();
+                            if (_draggingId != null) {
+                              setState(() => _draggingId = null);
                             }
                           },
-                          onToggle: () {
-                            final collapsed =
-                                ref.read(treeExpansionProvider);
-                            final notifier = ref.read(
-                              treeExpansionProvider.notifier,
-                            );
-                            collapsed.contains(item.node.id)
-                                ? notifier.expand(item.node.id)
-                                : notifier.collapse(item.node.id);
-                          },
+                          child: _DiagramCard(
+                            layout: item,
+                            nodes: widget.nodes,
+                            selected: item.node.id == selectedId,
+                            progress: leafProgress(widget.nodes, item.node.id),
+                            hasChildren: _hasChildren(item.node),
+                            expanded: !ref
+                                .watch(treeExpansionProvider)
+                                .contains(item.node.id),
+                            onTap: () {
+                              if (widget.onNodeActivated != null) {
+                                widget.onNodeActivated!(item.node.id);
+                              } else {
+                                openNodeDetail(context, ref, item.node.id);
+                              }
+                            },
+                            onToggle: () {
+                              final collapsed =
+                                  ref.read(treeExpansionProvider);
+                              final notifier = ref.read(
+                                treeExpansionProvider.notifier,
+                              );
+                              collapsed.contains(item.node.id)
+                                  ? notifier.expand(item.node.id)
+                                  : notifier.collapse(item.node.id);
+                            },
+                          ),
                         ),
                       ),
                     // Action bar floats above all cards so sibling cards below
                     // never cover or intercept taps on it.
-                    for (final item in layout.nodes)
-                      if (item.node.id == selectedId)
-                        Positioned(
-                          left: item.left,
-                          top: item.bottom + 4,
-                          child: NodeActionBar(node: item.node, compact: true),
-                        ),
+                    if (_draggingId == null)
+                      for (final item in layout.nodes)
+                        if (item.node.id == selectedId)
+                          Positioned(
+                            left: item.left,
+                            top: item.bottom + 4,
+                            child: NodeActionBar(node: item.node, compact: true),
+                          ),
                   ],
                 ),
               ),

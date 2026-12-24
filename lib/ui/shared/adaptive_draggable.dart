@@ -10,12 +10,20 @@ class AdaptiveDraggable<T extends Object> extends StatelessWidget {
     required this.data,
     required this.feedback,
     this.childWhenDragging,
+    this.onDragStarted,
+    this.onDragUpdate,
+    this.onDragEnd,
+    this.onDraggableCanceled,
     required this.child,
   });
 
   final T data;
   final Widget feedback;
   final Widget? childWhenDragging;
+  final VoidCallback? onDragStarted;
+  final DragUpdateCallback? onDragUpdate;
+  final DragEndCallback? onDragEnd;
+  final DraggableCanceledCallback? onDraggableCanceled;
   final Widget child;
 
   static bool get _usesMouse {
@@ -34,6 +42,10 @@ class AdaptiveDraggable<T extends Object> extends StatelessWidget {
         feedback: feedback,
         dragAnchorStrategy: pointerDragAnchorStrategy,
         childWhenDragging: childWhenDragging,
+        onDragStarted: onDragStarted,
+        onDragUpdate: onDragUpdate,
+        onDragEnd: onDragEnd,
+        onDraggableCanceled: onDraggableCanceled,
         child: child,
       );
     }
@@ -42,6 +54,10 @@ class AdaptiveDraggable<T extends Object> extends StatelessWidget {
       feedback: feedback,
       dragAnchorStrategy: pointerDragAnchorStrategy,
       childWhenDragging: childWhenDragging,
+      onDragStarted: onDragStarted,
+      onDragUpdate: onDragUpdate,
+      onDragEnd: onDragEnd,
+      onDraggableCanceled: onDraggableCanceled,
       child: child,
     );
   }
