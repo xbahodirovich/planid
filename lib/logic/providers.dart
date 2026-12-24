@@ -1,13 +1,15 @@
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/theme/app_typography.dart';
 import '../data/database/database.dart';
 import '../data/model/node.dart';
 import '../data/repositories/node_repository.dart';
 import 'dates.dart';
+import 'reminder_service.dart';
 
-/// The four main screens, in display order.
-enum Screen { today, tree, board, calendar }
+/// The five main screens, in display order.
+enum Screen { today, tree, board, calendar, recent }
 
 /// Index of the currently visible screen.
 class ScreenIndexNotifier extends Notifier<int> {
@@ -37,16 +39,42 @@ final quickCaptureFocusTickProvider =
   QuickCaptureFocusTickNotifier.new,
 );
 
-/// Active heading font family (design-review switcher for the serif).
-class HeadingFontNotifier extends Notifier<String> {
-  @override
-  String build() => AppTypography.defaultHeadingFont;
+/// Active theme mode, persisted as an int in shared preferences.
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  static const _prefKey = 'themeMode';
 
-  void select(String family) => state = family;
+  @override
+  ThemeMode build() => ThemeMode.system;
+
+  /// Loads the persisted choice; called once during bootstrap.
+  Future<void> restore() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getInt(_prefKey);
+    if (saved == null) return;
+    if (saved >= 0 && saved < ThemeMode.values.length) {
+      state = ThemeMode.values[saved];
+    }
+  }
+
+  Future<void> set(ThemeMode mode) async {
+    state = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_prefKey, mode.index);
+  }
+
+  /// Cycles system -> light -> dark -> system.
+  Future<void> cycle() async {
+    final next = switch (state) {
+      ThemeMode.system => ThemeMode.light,
+      ThemeMode.light => ThemeMode.dark,
+      ThemeMode.dark => ThemeMode.system,
+    };
+    await set(next);
+  }
 }
 
-final headingFontProvider =
-    NotifierProvider<HeadingFontNotifier, String>(HeadingFontNotifier.new);
+final themeModeProvider =
+    NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
 /// Ids of tree nodes the user collapsed. Everything else stays expanded,
 /// including new nodes.
@@ -156,3 +184,15 @@ final leafNodesProvider = Provider<List<Node>>((ref) {
   final parentIds = nodes.map((n) => n.parentId).toSet();
   return nodes.where((n) => !parentIds.contains(n.id)).toList();
 });
+
+/// Most recently changed items, newest first.
+final recentProvider = Provider<List<Node>>((ref) {
+  final nodes = [..._nodes(ref)]
+    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  return nodes.take(50).toList();
+});
+
+/// Due-date reminder scheduler. Real platform implementation from main();
+/// a no-op everywhere the channel is unavailable (widget tests).
+final reminderServiceProvider =
+    Provider<ReminderService>((ref) => ReminderService());

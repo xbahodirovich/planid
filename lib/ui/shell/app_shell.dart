@@ -5,11 +5,11 @@ import '../../core/layout.dart';
 import '../../core/motion.dart';
 import '../../core/shortcuts.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_typography.dart';
 import '../../logic/providers.dart';
 import '../board/board_screen.dart';
 import '../calendar/calendar_screen.dart';
 import '../detail/detail_panel.dart';
+import '../recent/recent_screen.dart';
 import '../today/today_screen.dart';
 import '../tree/tree_screen.dart';
 
@@ -26,6 +26,7 @@ class AppShell extends ConsumerWidget {
       TreeScreen(),
       BoardScreen(),
       CalendarScreen(),
+      RecentScreen(),
     ];
 
     void select(int i) => ref.read(screenIndexProvider.notifier).select(i);
@@ -38,10 +39,8 @@ class AppShell extends ConsumerWidget {
     return CallbackShortcuts(
       bindings: {
         AppShortcuts.newItem: newItem,
-        AppShortcuts.screen(0): () => select(0),
-        AppShortcuts.screen(1): () => select(1),
-        AppShortcuts.screen(2): () => select(2),
-        AppShortcuts.screen(3): () => select(3),
+        for (var i = 0; i < screens.length; i++)
+          AppShortcuts.screen(i): () => select(i),
       },
       child: Focus(
         autofocus: true,
@@ -153,42 +152,47 @@ class _Sidebar extends StatelessWidget {
             selected: selectedIndex == 3,
             onTap: () => onSelect(3),
           ),
+          _NavItem(
+            icon: Icons.history,
+            label: 'Recent',
+            selected: selectedIndex == 4,
+            onTap: () => onSelect(4),
+          ),
           const Spacer(),
-          const _HeadingFontSwitcher(),
+          const _ThemeModeSwitcher(),
         ],
       ),
     );
   }
 }
 
-/// Design-review switcher for the heading serif (sidebar footer only).
-class _HeadingFontSwitcher extends ConsumerWidget {
-  const _HeadingFontSwitcher();
+/// Appearance control: cycles system -> light -> dark, persisted.
+class _ThemeModeSwitcher extends ConsumerWidget {
+  const _ThemeModeSwitcher();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
-    final current = ref.watch(headingFontProvider);
+    final mode = ref.watch(themeModeProvider);
+    final label = switch (mode) {
+      ThemeMode.system => 'Appearance: system',
+      ThemeMode.light => 'Appearance: light',
+      ThemeMode.dark => 'Appearance: dark',
+    };
+    final icon = switch (mode) {
+      ThemeMode.system => Icons.brightness_auto_outlined,
+      ThemeMode.light => Icons.light_mode_outlined,
+      ThemeMode.dark => Icons.dark_mode_outlined,
+    };
 
-    return PopupMenuButton<String>(
-      onSelected: (family) =>
-          ref.read(headingFontProvider.notifier).select(family),
-      itemBuilder: (context) => [
-        for (final entry in AppTypography.headingFonts.entries)
-          PopupMenuItem(
-            value: entry.key,
-            child: Text(
-              entry.value,
-              style: TextStyle(
-                fontFamily: entry.key,
-                fontWeight: FontWeight.w600,
-                color: entry.key == current ? colors.accent : colors.text,
-              ),
-            ),
-          ),
-      ],
+    return InkWell(
+      onTap: () => ref.read(themeModeProvider.notifier).cycle(),
+      borderRadius: BorderRadius.circular(Layout.radiusButton),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Layout.s3, vertical: Layout.s2),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Layout.s3,
+          vertical: Layout.s2,
+        ),
         decoration: ShapeDecoration(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(Layout.radiusButton),
@@ -196,13 +200,12 @@ class _HeadingFontSwitcher extends ConsumerWidget {
           ),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.font_download_outlined, size: 16, color: colors.muted),
+            Icon(icon, size: 16, color: colors.muted),
             const SizedBox(width: Layout.s2),
-            Flexible(
+            Expanded(
               child: Text(
-                AppTypography.headingFonts[current] ?? current,
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context)
@@ -303,6 +306,11 @@ class _BottomBar extends StatelessWidget {
           icon: Icon(Icons.calendar_today_outlined),
           selectedIcon: Icon(Icons.calendar_today),
           label: 'Calendar',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.history),
+          selectedIcon: Icon(Icons.history),
+          label: 'Recent',
         ),
       ],
     );

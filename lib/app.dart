@@ -10,13 +10,22 @@ class PlanidApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final headingFont = ref.watch(headingFontProvider);
+    final themeMode = ref.watch(themeModeProvider);
+
+    // Keep due-date reminders in sync with the data; no-op in tests.
+    ref.listen(allNodesProvider, (_, snapshot) {
+      final nodes = snapshot.value;
+      if (nodes != null) {
+        ref.read(reminderServiceProvider).sync(nodes);
+      }
+    });
+
     return MaterialApp(
       title: 'Planid',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(headingFont: headingFont),
-      darkTheme: AppTheme.dark(headingFont: headingFont),
-      themeMode: ThemeMode.system,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
       home: const AppShell(),
     );
   }

@@ -14,13 +14,14 @@ abstract final class AppShortcuts {
   /// Cmd+N / Ctrl+N — new item.
   static SingleActivator get newItem => _withModifier(LogicalKeyboardKey.keyN);
 
-  /// Cmd+1..4 / Ctrl+1..4 — switch screens.
+  /// Cmd+1..5 / Ctrl+1..5 — switch screens.
   static SingleActivator screen(int index) {
     final keys = [
       LogicalKeyboardKey.digit1,
       LogicalKeyboardKey.digit2,
       LogicalKeyboardKey.digit3,
       LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
     ];
     return _withModifier(keys[index]);
   }
