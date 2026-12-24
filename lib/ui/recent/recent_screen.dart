@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/layout.dart';
-import '../../core/theme/app_colors.dart';
 import '../../logic/providers.dart';
 import '../shared/create_dialog.dart';
 import '../shared/empty_state.dart';
@@ -16,7 +15,6 @@ class RecentScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nodesAsync = ref.watch(allNodesProvider);
-    final colors = context.colors;
 
     return ContentBox(
       child: Column(
@@ -47,24 +45,11 @@ class RecentScreen extends ConsumerWidget {
                 return ListView(
                   children: [
                     for (final node in recent)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ItemTile(key: ValueKey(node.id), node: node),
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: Layout.s6,
-                              bottom: Layout.s2,
-                            ),
-                            child: Text(
-                              'changed ${timeFormat.format(node.updatedAt.toLocal())}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(color: colors.muted),
-                            ),
-                          ),
-                        ],
+                      ItemTile(
+                        key: ValueKey(node.id),
+                        node: node,
+                        subtitle:
+                            'changed ${timeFormat.format(node.updatedAt.toLocal())}',
                       ),
                   ],
                 );

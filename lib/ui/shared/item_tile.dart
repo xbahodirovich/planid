@@ -14,9 +14,10 @@ import 'status_visuals.dart';
 /// Compact item row for list sections: status dot, title, due label.
 /// Tapping the dot cycles the status; tapping the row opens the detail.
 class ItemTile extends ConsumerWidget {
-  const ItemTile({super.key, required this.node});
+  const ItemTile({super.key, required this.node, this.subtitle});
 
   final Node node;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,8 +41,8 @@ class ItemTile extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                StatusGlyph(
+                  kind: kind,
                   onTap: () {
                     final next = switch (node.status) {
                       NodeStatus.todo => NodeStatus.inProgress,
@@ -52,24 +53,35 @@ class ItemTile extends ConsumerWidget {
                         .read(nodeRepositoryProvider)
                         .setStatus(node.id, next);
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.all(Layout.s1),
-                    child: StatusGlyph(kind: kind),
-                  ),
                 ),
-                const SizedBox(width: Layout.s3),
+                const SizedBox(width: Layout.s2),
                 Expanded(
-                  child: Text(
-                    node.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              color: done ? colors.muted : colors.text,
-                              decoration: done
-                                  ? TextDecoration.lineThrough
-                                  : null,
-                            ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        node.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                  color: done ? colors.muted : colors.text,
+                                  decoration: done
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelSmall
+                              ?.copyWith(color: colors.muted),
+                        ),
+                    ],
                   ),
                 ),
                 if (node.dueDate != null) ...[

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:planid/data/model/node.dart';
 import 'package:planid/data/repositories/node_repository.dart';
+import 'package:planid/ui/shared/empty_state.dart';
+import 'package:planid/ui/shared/item_tile.dart';
+import 'package:planid/ui/shared/status_visuals.dart';
 import 'helpers/pump_app.dart';
 import 'package:planid/logic/tree_ops.dart';
 
@@ -67,8 +71,36 @@ void main() {
     await tester.pumpAndSettle();
 
     // Empty tree -> friendly empty state instead of a bare calendar.
+    expect(find.byType(EmptyState), findsOneWidget);
     expect(find.text('Nothing scheduled yet.'), findsOneWidget);
     expect(find.text('Plan something'), findsOneWidget);
+
+    await unmountApp(tester, db);
+  });
+
+  testWidgets('calendar day list uses ItemTile and cycles status via StatusGlyph',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final today = DateTime.now();
+    final task = await repo.create(
+      title: 'Check mail',
+      dueDate: DateTime(today.year, today.month, today.day),
+    );
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calendar').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ItemTile), findsOneWidget);
+    expect(find.byType(StatusGlyph), findsOneWidget);
+
+    await tester.tap(find.byType(StatusGlyph));
+    await tester.pumpAndSettle();
+    expect((await repo.byId(task.id))!.status, NodeStatus.inProgress);
 
     await unmountApp(tester, db);
   });

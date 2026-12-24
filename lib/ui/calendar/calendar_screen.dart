@@ -6,11 +6,11 @@ import 'package:table_calendar/table_calendar.dart' hide isSameDay;
 import '../../core/layout.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
-import '../../data/model/node.dart';
 import '../../logic/dates.dart';
 import '../../logic/providers.dart';
-import '../detail/detail_panel.dart';
 import '../shared/create_dialog.dart';
+import '../shared/empty_state.dart';
+import '../shared/item_tile.dart';
 
 /// Month and week calendar. Tapping a day shows its items below and offers
 /// to add one due that day.
@@ -48,7 +48,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               ),
               data: (nodes) {
                 if (nodes.isEmpty) {
-                  return _emptyState(context);
+                  return EmptyState(
+                    icon: Icons.calendar_today_outlined,
+                    message: 'Nothing scheduled yet.',
+                    actionLabel: 'Plan something',
+                    onAction: () => createItemViaDialog(context, ref),
+                  );
                 }
                 return SingleChildScrollView(
                   child: Column(
@@ -62,28 +67,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 );
               },
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _emptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Nothing scheduled yet.',
-            style: Theme.of(context)
-                .textTheme
-                .bodyLarge
-                ?.copyWith(color: context.colors.muted),
-          ),
-          const SizedBox(height: Layout.s4),
-          FilledButton(
-            onPressed: () => createItemViaDialog(context, ref),
-            child: const Text('Plan something'),
           ),
         ],
       ),
@@ -239,31 +222,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             )
           else
             for (final node in dueToday)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Layout.s1),
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    node.status == NodeStatus.done
-                        ? Icons.check_circle_outline
-                        : Icons.radio_button_unchecked,
-                    size: 18,
-                    color: node.status == NodeStatus.done
-                        ? colors.muted
-                        : colors.text,
-                  ),
-                  title: Text(
-                    node.title,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: node.status == NodeStatus.done
-                              ? colors.muted
-                              : colors.text,
-                        ),
-                  ),
-                  onTap: () => openNodeDetail(context, ref, node.id),
-                ),
-              ),
+              ItemTile(key: ValueKey(node.id), node: node),
         ],
       ),
     );
