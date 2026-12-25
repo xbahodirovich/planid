@@ -24,8 +24,7 @@ abstract final class DiagramMetrics {
   /// Vertical layout: horizontal gap between sibling cards.
   static const double horizontalSiblingGap = 16;
 
-  /// Gap between separate root trees (side by side horizontally, stacked
-  /// vertically).
+  /// Gap between separate root trees, which sit side by side.
   static const double rootGap = 72;
 }
 
@@ -84,8 +83,8 @@ class DiagramEdge {
 /// Pure and unit tested: the Tree screen renders whatever this returns.
 /// Horizontal: children branch to the right of their parent, stacked in
 /// work order. Vertical: subtasks sit in a row below their parent, left to
-/// right in work order. Collapsed branches are excluded and treated as
-/// leaves.
+/// right in work order. Separate root trees sit side by side in both
+/// orientations. Collapsed branches are excluded and treated as leaves.
 DiagramLayout computeDiagramLayout(
   List<Node> nodes,
   Set<String> collapsedIds, {
@@ -249,20 +248,6 @@ DiagramLayout computeDiagramLayout(
       return width;
     }
 
-    // Rows occupied by a subtree, memoised — used to stack root trees.
-    final rows = <String, int>{};
-    int subtreeRows(Node node, Set<String> path) {
-      final cached = rows[node.id];
-      if (cached != null) return cached;
-      var deepest = 0;
-      for (final kid in visibleChildrenOf(node, path)) {
-        deepest = math.max(deepest, subtreeRows(kid, {...path, node.id}));
-      }
-      final count = deepest + 1;
-      rows[node.id] = count;
-      return count;
-    }
-
     void place(
       Node node,
       int depth,
@@ -298,14 +283,12 @@ DiagramLayout computeDiagramLayout(
       }
     }
 
-    var top = 0.0;
+    // Separate root trees sit side by side; each grows downward.
+    var left = 0.0;
     for (var i = 0; i < structuralRoots.length; i++) {
       final root = structuralRoots[i];
-      place(root, 0, 0, top, null, i, <String>{});
-      final rowCount = subtreeRows(root, <String>{});
-      top += rowCount * DiagramMetrics.nodeHeight +
-          (rowCount - 1) * DiagramMetrics.verticalBranchGap +
-          DiagramMetrics.rootGap;
+      place(root, 0, left, 0, null, i, <String>{});
+      left += subtreeWidth(root, <String>{}) + DiagramMetrics.rootGap;
     }
   }
 

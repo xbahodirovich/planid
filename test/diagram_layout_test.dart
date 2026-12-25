@@ -215,7 +215,7 @@ void main() {
     );
   });
 
-  test('vertical roots stack in separate bands', () {
+  test('vertical separate roots sit side by side', () {
     final nodes = [
       _node('one', sort: 0),
       _node('one-kid', parent: 'one', sort: 0),
@@ -227,7 +227,14 @@ void main() {
       orientation: DiagramOrientation.vertical,
     );
     final byId = {for (final n in layout.nodes) n.node.id: n};
-    final oneBottom = byId['one-kid']!.bottom;
-    expect(byId['two']!.top, greaterThan(oneBottom));
+    // Both root trees start at the top row.
+    expect(byId['one']!.top, 0);
+    expect(byId['two']!.top, 0);
+    // One's child sits below it; Two sits to the right of One's band.
+    expect(byId['one-kid']!.top, greaterThan(byId['one']!.top));
+    expect(
+      byId['two']!.left,
+      byId['one-kid']!.right + DiagramMetrics.rootGap,
+    );
   });
 }
