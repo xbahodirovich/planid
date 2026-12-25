@@ -60,7 +60,7 @@ class AppColors extends ThemeExtension<AppColors> {
     border: Color(0xFF44433F),
     accent: Color(0xFFD97757),
     sage: Color(0xFF6F8F6A),
-    deepRed: Color(0xFFB3423A),
+    deepRed: Color(0xFFE87B70),
   );
 
   @override

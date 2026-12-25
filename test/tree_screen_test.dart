@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planid/data/model/node.dart';
 import 'package:planid/data/repositories/node_repository.dart';
 import 'helpers/pump_app.dart';
-import 'package:planid/ui/tree/diagram/diagram_view.dart';
-import 'package:planid/ui/tree/tree_list_view.dart';
 import 'package:planid/logic/tree_ops.dart';
 
 /// Unmounts the app so active drift stream subscriptions (and their
@@ -128,17 +126,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.format_list_bulleted));
     await tester.pumpAndSettle();
-    // ignore: avoid_print
-    print('LIST VIEWS: ${find.byType(TreeListView).evaluate().length}');
-    // ignore: avoid_print
-    print('DIAGRAM VIEWS: ${find.byType(DiagramView).evaluate().length}');
 
     // Widget tests run as Android: rows use LongPressDraggable.
     // +58 from Alpha's center lands in Beta's lower third (after-zone).
-    // ignore: avoid_print
-    print('ALPHA: ${tester.getRect(find.text('Alpha'))}');
-    // ignore: avoid_print
-    print('BETA: ${tester.getRect(find.text('Beta'))}');
     final from = tester.getCenter(find.text('Alpha'));
     final gesture = await tester.startGesture(from);
     await tester.pump(const Duration(milliseconds: 600)); // long-press delay

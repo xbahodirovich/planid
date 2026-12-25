@@ -63,12 +63,8 @@ class TreeNodeTile extends StatelessWidget {
         ),
         const SizedBox(width: Layout.s2),
         // Status glyph — tap cycles todo -> in progress -> done.
-        GestureDetector(
-          onTap: onCycleStatus,
-          behavior: HitTestBehavior.opaque,
-          child: StatusGlyph(kind: kind, onTap: onCycleStatus),
-        ),
-        const SizedBox(width: Layout.s3),
+        StatusGlyph(kind: kind, onTap: onCycleStatus),
+        const SizedBox(width: Layout.s2),
         Expanded(
           child: Text(
             node.title,

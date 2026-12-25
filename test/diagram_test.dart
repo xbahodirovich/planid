@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:planid/core/theme/app_colors.dart';
 import 'package:planid/data/model/node.dart';
 import 'package:planid/data/repositories/node_repository.dart';
 import 'helpers/pump_app.dart';
@@ -333,14 +334,14 @@ void main() {
     final unselectedShape =
         tester.widget<Material>(cardFinder).shape! as RoundedRectangleBorder;
     expect(unselectedShape.borderRadius, BorderRadius.circular(12));
-    expect(unselectedShape.side.color, const Color(0xFFC6613F));
+    expect(unselectedShape.side.color, AppColors.light.accent);
 
     // Selecting it changes the border away from accent so it stands out.
     await tester.tap(find.text('Active Goal'));
     await tester.pump(const Duration(milliseconds: 300));
     final selectedShape =
         tester.widget<Material>(cardFinder).shape! as RoundedRectangleBorder;
-    expect(selectedShape.side.color, const Color(0xFF1F1E1D));
+    expect(selectedShape.side.color, AppColors.light.text);
     expect(selectedShape.side.width, 2.0);
     expect(find.text('Today'), findsWidgets);
 

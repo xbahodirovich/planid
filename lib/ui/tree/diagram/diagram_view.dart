@@ -188,6 +188,7 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                                 visualKindFor(item.node, widget.nodes),
                               ),
                           },
+                          fallbackColor: context.colors.muted,
                           selectedId: selectedId,
                         ),
                       ),
@@ -289,11 +290,13 @@ class _EdgePainter extends CustomPainter {
   const _EdgePainter({
     required this.edges,
     required this.edgeColors,
+    required this.fallbackColor,
     required this.selectedId,
   });
 
   final List<DiagramEdge> edges;
   final Map<String, Color> edgeColors;
+  final Color fallbackColor;
   final String? selectedId;
 
   @override
@@ -303,7 +306,7 @@ class _EdgePainter extends CustomPainter {
       ..strokeWidth = 1.5;
 
     for (final edge in edges) {
-      paint.color = edgeColors[edge.toNodeId] ?? const Color(0xFF6B6A63);
+      paint.color = edgeColors[edge.toNodeId] ?? fallbackColor;
       paint.strokeWidth = edge.toNodeId == selectedId ? 2.5 : 1.5;
       final path = Path()
         ..moveTo(edge.from.dx, edge.from.dy)
@@ -323,6 +326,7 @@ class _EdgePainter extends CustomPainter {
   bool shouldRepaint(_EdgePainter old) =>
       old.edges != edges ||
       old.edgeColors != edgeColors ||
+      old.fallbackColor != fallbackColor ||
       old.selectedId != selectedId;
 }
 

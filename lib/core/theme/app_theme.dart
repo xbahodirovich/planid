@@ -25,12 +25,8 @@ abstract final class AppTheme {
       onPrimaryContainer: Color.lerp(c.accent, c.text, 0.6)!,
       secondaryContainer: Color.lerp(c.accent, c.background, 0.85)!,
       onSecondaryContainer: Color.lerp(c.accent, c.text, 0.6)!,
-      error: brightness == Brightness.light
-          ? const Color(0xFFB3402A)
-          : const Color(0xFFF2B8B5),
-      onError: brightness == Brightness.light
-          ? Colors.white
-          : const Color(0xFF601410),
+      error: c.deepRed,
+      onError: onAccent,
       surface: c.background,
       onSurface: c.text,
       onSurfaceVariant: c.muted,
