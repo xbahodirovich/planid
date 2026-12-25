@@ -6,6 +6,7 @@ import '../data/database/database.dart';
 import '../data/model/node.dart';
 import '../data/repositories/node_repository.dart';
 import 'dates.dart';
+import 'diagram_layout.dart';
 import 'reminder_service.dart';
 
 /// The five main screens, in display order.
@@ -93,6 +94,25 @@ class TreeExpansionNotifier extends Notifier<Set<String>> {
 final treeExpansionProvider =
     NotifierProvider<TreeExpansionNotifier, Set<String>>(
   TreeExpansionNotifier.new,
+);
+
+/// Diagram growth direction: branches to the right, or subtasks below.
+class DiagramOrientationNotifier extends Notifier<DiagramOrientation> {
+  @override
+  DiagramOrientation build() => DiagramOrientation.horizontal;
+
+  void toggle() {
+    state = state == DiagramOrientation.horizontal
+        ? DiagramOrientation.vertical
+        : DiagramOrientation.horizontal;
+  }
+
+  void set(DiagramOrientation orientation) => state = orientation;
+}
+
+final diagramOrientationProvider =
+    NotifierProvider<DiagramOrientationNotifier, DiagramOrientation>(
+  DiagramOrientationNotifier.new,
 );
 
 /// Opened database. Tests override this with an in-memory instance.

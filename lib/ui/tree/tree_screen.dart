@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/layout.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/database/database.dart';
+import '../../logic/diagram_layout.dart';
 import '../../logic/providers.dart';
 import '../detail/detail_panel.dart';
 import '../shared/create_dialog.dart';
@@ -48,6 +49,10 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
   Widget build(BuildContext context) {
     final nodesAsync = ref.watch(allNodesProvider);
     ref.watch(selectedNodeIdProvider);
+    final mode = ref.watch(treeViewModeProvider);
+    final narrow =
+        MediaQuery.sizeOf(context).width < Layout.sidebarBreakpoint;
+    final effective = mode ?? (narrow ? TreeViewMode.list : TreeViewMode.diagram);
 
     return ContentBox(
       child: Column(
@@ -57,6 +62,10 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
             children: [
               Text('Tree', style: Theme.of(context).textTheme.headlineSmall),
               const Spacer(),
+              if (effective == TreeViewMode.diagram) ...[
+                const _OrientationToggle(),
+                const SizedBox(width: Layout.s2),
+              ],
               const _ViewToggle(),
             ],
           ),
@@ -83,7 +92,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
                   focusNode: _treeFocus,
                   autofocus: true,
                   onKeyEvent: _handleKeyEvent,
-                  child: _body(nodes),
+                  child: _body(nodes, effective),
                 );
               },
             ),
@@ -93,13 +102,7 @@ class _TreeScreenState extends ConsumerState<TreeScreen> {
     );
   }
 
-  Widget _body(List<Node> nodes) {
-    final mode = ref.watch(treeViewModeProvider);
-    final narrow =
-        MediaQuery.sizeOf(context).width < Layout.sidebarBreakpoint;
-    final effective =
-        mode ?? (narrow ? TreeViewMode.list : TreeViewMode.diagram);
-
+  Widget _body(List<Node> nodes, TreeViewMode effective) {
     return Column(
       children: [
         Expanded(
@@ -184,6 +187,24 @@ final treeViewModeProvider =
     NotifierProvider<TreeViewModeNotifier, TreeViewMode?>(
   TreeViewModeNotifier.new,
 );
+
+/// Switches diagram growth between branches right and subtasks below.
+class _OrientationToggle extends ConsumerWidget {
+  const _OrientationToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vertical =
+        ref.watch(diagramOrientationProvider) == DiagramOrientation.vertical;
+    return IconButton.outlined(
+      tooltip: vertical ? 'Show branches to the right' : 'Show subtasks below',
+      onPressed: () => ref.read(diagramOrientationProvider.notifier).toggle(),
+      icon: Icon(vertical ? Icons.swap_horiz : Icons.swap_vert, size: 18),
+      color: context.colors.text,
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
 
 class _ViewToggle extends ConsumerWidget {
   const _ViewToggle();

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/layout.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/database/database.dart';
+import '../../../logic/diagram_layout.dart';
 import '../../../logic/providers.dart';
 import '../../../logic/tree_ops.dart';
 import '../../shared/adaptive_draggable.dart';
@@ -23,6 +24,7 @@ class DiagramNodeDropTarget extends ConsumerStatefulWidget {
     super.key,
     required this.node,
     required this.allNodes,
+    required this.orientation,
     required this.hasChildren,
     required this.expanded,
     required this.onExpandTarget,
@@ -34,6 +36,7 @@ class DiagramNodeDropTarget extends ConsumerStatefulWidget {
 
   final Node node;
   final List<Node> allNodes;
+  final DiagramOrientation orientation;
   final bool hasChildren;
   final bool expanded;
   final VoidCallback onExpandTarget;
@@ -61,10 +64,16 @@ class _DiagramNodeDropTargetState extends ConsumerState<DiagramNodeDropTarget> {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null) return;
     final local = box.globalToLocal(details.offset);
-    final h = box.size.height;
-    final zone = local.dy < h * 0.28
+    // Siblings stack vertically in horizontal growth, so before/after split
+    // the card top/bottom; side by side in vertical growth, so they split
+    // the card left/right.
+    final horizontal =
+        widget.orientation == DiagramOrientation.horizontal;
+    final along = horizontal ? local.dy : local.dx;
+    final extent = horizontal ? box.size.height : box.size.width;
+    final zone = along < extent * 0.28
         ? _DiagramDropZone.before
-        : local.dy > h * 0.72
+        : along > extent * 0.72
             ? _DiagramDropZone.after
             : _DiagramDropZone.child;
 
@@ -165,6 +174,8 @@ class _DiagramNodeDropTargetState extends ConsumerState<DiagramNodeDropTarget> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final node = widget.node;
+    final vertical =
+        widget.orientation == DiagramOrientation.vertical;
 
     final feedback = Material(
       color: colors.surface,
@@ -219,6 +230,7 @@ class _DiagramNodeDropTargetState extends ConsumerState<DiagramNodeDropTarget> {
                   child: _ZoneOverlay(
                     color: colors.accent,
                     icon: Icons.subdirectory_arrow_right,
+                    iconRotation: vertical ? 90 : 0,
                   ),
                 ),
               ),
@@ -232,19 +244,41 @@ class _DiagramNodeDropTargetState extends ConsumerState<DiagramNodeDropTarget> {
                 ),
               ),
             if (dropping && _zone == _DiagramDropZone.before)
-              Positioned(
-                left: 0,
-                right: 0,
-                top: -6,
-                child: IgnorePointer(child: _DropBar(color: colors.accent)),
-              ),
+              vertical
+                  ? Positioned(
+                      top: 0,
+                      bottom: 0,
+                      left: -6,
+                      child: IgnorePointer(
+                        child: _DropBar(color: colors.accent, vertical: true),
+                      ),
+                    )
+                  : Positioned(
+                      left: 0,
+                      right: 0,
+                      top: -6,
+                      child: IgnorePointer(
+                        child: _DropBar(color: colors.accent),
+                      ),
+                    ),
             if (dropping && _zone == _DiagramDropZone.after)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: -6,
-                child: IgnorePointer(child: _DropBar(color: colors.accent)),
-              ),
+              vertical
+                  ? Positioned(
+                      top: 0,
+                      bottom: 0,
+                      right: -6,
+                      child: IgnorePointer(
+                        child: _DropBar(color: colors.accent, vertical: true),
+                      ),
+                    )
+                  : Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: -6,
+                      child: IgnorePointer(
+                        child: _DropBar(color: colors.accent),
+                      ),
+                    ),
           ],
         );
       },
@@ -253,10 +287,15 @@ class _DiagramNodeDropTargetState extends ConsumerState<DiagramNodeDropTarget> {
 }
 
 class _ZoneOverlay extends StatelessWidget {
-  const _ZoneOverlay({required this.color, required this.icon});
+  const _ZoneOverlay({
+    required this.color,
+    required this.icon,
+    this.iconRotation = 0,
+  });
 
   final Color color;
   final IconData icon;
+  final double iconRotation;
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +309,10 @@ class _ZoneOverlay extends StatelessWidget {
         alignment: Alignment.topRight,
         child: Padding(
           padding: const EdgeInsets.all(4),
-          child: Icon(icon, size: 15, color: color),
+          child: Transform.rotate(
+            angle: iconRotation * 3.14159265 / 180,
+            child: Icon(icon, size: 15, color: color),
+          ),
         ),
       ),
     );
@@ -278,33 +320,39 @@ class _ZoneOverlay extends StatelessWidget {
 }
 
 class _DropBar extends StatelessWidget {
-  const _DropBar({required this.color});
+  const _DropBar({required this.color, this.vertical = false});
 
   final Color color;
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
+    final dot = Container(
+      width: 7,
+      height: 7,
+      decoration: ShapeDecoration(color: color, shape: const CircleBorder()),
+    );
+    if (vertical) {
+      return SizedBox(
+        width: 8,
+        child: Column(
+          children: [
+            dot,
+            Expanded(
+              child: Center(child: Container(width: 2.5, color: color)),
+            ),
+            dot,
+          ],
+        ),
+      );
+    }
     return SizedBox(
       height: 8,
       child: Row(
         children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: ShapeDecoration(
-              color: color,
-              shape: const CircleBorder(),
-            ),
-          ),
+          dot,
           Expanded(child: Container(height: 2.5, color: color)),
-          Container(
-            width: 7,
-            height: 7,
-            decoration: ShapeDecoration(
-              color: color,
-              shape: const CircleBorder(),
-            ),
-          ),
+          dot,
         ],
       ),
     );

@@ -137,4 +137,80 @@ void main() {
     expect(byId['c']!.indexInParent, 2);
     expect(siblingsOf(_tree, 'goal').length, 3);
   });
+
+  test('vertical layout puts children in a row below the parent', () {
+    final layout = computeDiagramLayout(
+      _tree,
+      {},
+      orientation: DiagramOrientation.vertical,
+    );
+    final byId = {for (final n in layout.nodes) n.node.id: n};
+
+    expect(layout.orientation, DiagramOrientation.vertical);
+    expect(byId['goal']!.top, 0);
+    final rowTop =
+        DiagramMetrics.nodeHeight + DiagramMetrics.verticalBranchGap;
+    expect(byId['a']!.top, rowTop);
+    expect(byId['b']!.top, rowTop);
+    expect(byId['c']!.top, rowTop);
+    // Work order left to right.
+    expect(byId['a']!.left, lessThan(byId['b']!.left));
+    expect(byId['b']!.left, lessThan(byId['c']!.left));
+    // Parent horizontally centered over its children's span.
+    final spanMid = (byId['a']!.left + byId['c']!.right) / 2;
+    expect(byId['goal']!.center.dx, closeTo(spanMid, 0.01));
+
+    // Every connector drops straight down by the branch gap.
+    expect(layout.edges, hasLength(5));
+    for (final edge in layout.edges) {
+      expect(edge.from.dy, lessThan(edge.to.dy));
+      expect(edge.to.dy - edge.from.dy, DiagramMetrics.verticalBranchGap);
+    }
+  });
+
+  test('vertical deep chain steps down a row and aligns centers', () {
+    final layout = computeDiagramLayout(
+      _tree,
+      {},
+      orientation: DiagramOrientation.vertical,
+    );
+    final byId = {for (final n in layout.nodes) n.node.id: n};
+    final step = DiagramMetrics.nodeHeight + DiagramMetrics.verticalBranchGap;
+    expect(byId['b1']!.top - byId['b']!.top, step);
+    expect(byId['b1a']!.top - byId['b1']!.top, step);
+    // Single children sit directly under their parent.
+    expect(byId['b1']!.center.dx, closeTo(byId['b']!.center.dx, 0.01));
+    expect(byId['b1a']!.center.dx, closeTo(byId['b1']!.center.dx, 0.01));
+  });
+
+  test('vertical collapsed branches are pruned and close the row gap', () {
+    final collapsed = computeDiagramLayout(
+      _tree,
+      {'b'},
+      orientation: DiagramOrientation.vertical,
+    );
+    final byId = {for (final n in collapsed.nodes) n.node.id: n};
+    expect(byId.keys, containsAll(['goal', 'a', 'b', 'c']));
+    expect(byId.keys, isNot(contains('b1a')));
+    expect(
+      byId['c']!.left - byId['b']!.left,
+      DiagramMetrics.nodeWidth + DiagramMetrics.horizontalSiblingGap,
+    );
+  });
+
+  test('vertical roots stack in separate bands', () {
+    final nodes = [
+      _node('one', sort: 0),
+      _node('one-kid', parent: 'one', sort: 0),
+      _node('two', sort: 1),
+    ];
+    final layout = computeDiagramLayout(
+      nodes,
+      {},
+      orientation: DiagramOrientation.vertical,
+    );
+    final byId = {for (final n in layout.nodes) n.node.id: n};
+    final oneBottom = byId['one-kid']!.bottom;
+    expect(byId['two']!.top, greaterThan(oneBottom));
+  });
 }

@@ -55,6 +55,62 @@ void main() {
     await unmountApp(tester, db);
   });
 
+  testWidgets('vertical layout reorders left/right and re-parents on center',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final goal = await repo.create(title: 'Goal', type: NodeType.goal);
+    final a = await repo.create(title: 'One', parentId: goal.id);
+    final b = await repo.create(title: 'Two', parentId: goal.id);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await _openDiagram(tester);
+
+    await tester.tap(find.byTooltip('Show subtasks below'));
+    await tester.pumpAndSettle();
+
+    // Drag Two to One's left edge -> before One (sibling order).
+    final fromB = tester.getCenter(find.text('Two'));
+    final rectA = tester.getRect(
+      find.ancestor(
+        of: find.text('One'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    final beforeA = Offset(rectA.left + 6, rectA.center.dy);
+
+    final g = await tester.startGesture(fromB);
+    await tester.pump(const Duration(milliseconds: 600));
+    await g.moveTo(beforeA);
+    await tester.pump();
+    expect(find.byIcon(Icons.subdirectory_arrow_right), findsNothing);
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    var all = await db.select(db.nodes).get();
+    expect(siblingsOf(all, goal.id).map((n) => n.id), [b.id, a.id]);
+
+    // Drag Two onto One's center -> becomes One's child.
+    await tester.pump(const Duration(seconds: 7));
+    final fromB2 = tester.getCenter(find.text('Two'));
+    final toA = tester.getCenter(find.text('One'));
+    final g2 = await tester.startGesture(fromB2);
+    await tester.pump(const Duration(milliseconds: 600));
+    await g2.moveTo(toA);
+    await tester.pump();
+    expect(find.byIcon(Icons.subdirectory_arrow_right), findsOneWidget);
+    await g2.up();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    all = await db.select(db.nodes).get();
+    expect((await repo.byId(b.id))!.parentId, a.id);
+
+    await unmountApp(tester, db);
+  });
+
   testWidgets('shows before/after/child indicators and undo restores parent & slot',
       (tester) async {
     useDesktopWindow(tester);

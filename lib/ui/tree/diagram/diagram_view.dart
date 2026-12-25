@@ -32,6 +32,7 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
   final TransformationController _transformation = TransformationController();
   final GlobalKey _viewportKey = GlobalKey();
   bool _fittedOnce = false;
+  DiagramOrientation? _fittedOrientation;
   String? _draggingId;
   Offset? _lastDragGlobalPos;
   Timer? _autoPanTimer;
@@ -135,18 +136,23 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
   @override
   Widget build(BuildContext context) {
     final selectedId = ref.watch(selectedNodeIdProvider);
+    final orientation = ref.watch(diagramOrientationProvider);
     final layout = computeDiagramLayout(
       widget.nodes,
       ref.watch(treeExpansionProvider),
+      orientation: orientation,
     );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         _lastContentSize = layout.size;
         _lastViewportSize = constraints.biggest;
-        // Fit once, when the diagram first appears.
-        if (!_fittedOnce && layout.nodes.isNotEmpty) {
+        // Fit when the diagram first appears and again after switching
+        // between horizontal and vertical growth.
+        if ((!_fittedOnce || _fittedOrientation != orientation) &&
+            layout.nodes.isNotEmpty) {
           _fittedOnce = true;
+          _fittedOrientation = orientation;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) {
               _fitToScreen(layout.size, constraints.biggest);
@@ -181,6 +187,7 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         size: layout.size,
                         painter: _EdgePainter(
                           edges: layout.edges,
+                          orientation: orientation,
                           edgeColors: {
                             for (final item in layout.nodes)
                               item.node.id: statusColor(
@@ -202,6 +209,7 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
                         child: DiagramNodeDropTarget(
                           node: item.node,
                           allNodes: widget.nodes,
+                          orientation: orientation,
                           hasChildren: _hasChildren(item.node),
                           expanded: !ref
                               .watch(treeExpansionProvider)
@@ -289,12 +297,14 @@ class _DiagramViewState extends ConsumerState<DiagramView> {
 class _EdgePainter extends CustomPainter {
   const _EdgePainter({
     required this.edges,
+    required this.orientation,
     required this.edgeColors,
     required this.fallbackColor,
     required this.selectedId,
   });
 
   final List<DiagramEdge> edges;
+  final DiagramOrientation orientation;
   final Map<String, Color> edgeColors;
   final Color fallbackColor;
   final String? selectedId;
@@ -304,20 +314,34 @@ class _EdgePainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
+    final vertical = orientation == DiagramOrientation.vertical;
 
     for (final edge in edges) {
       paint.color = edgeColors[edge.toNodeId] ?? fallbackColor;
       paint.strokeWidth = edge.toNodeId == selectedId ? 2.5 : 1.5;
       final path = Path()
-        ..moveTo(edge.from.dx, edge.from.dy)
-        ..cubicTo(
-          edge.from.dx + DiagramMetrics.horizontalGap / 2,
+        ..moveTo(edge.from.dx, edge.from.dy);
+      if (vertical) {
+        const mid = DiagramMetrics.verticalBranchGap / 2;
+        path.cubicTo(
+          edge.from.dx,
+          edge.from.dy + mid,
+          edge.to.dx,
+          edge.to.dy - mid,
+          edge.to.dx,
+          edge.to.dy,
+        );
+      } else {
+        const mid = DiagramMetrics.horizontalGap / 2;
+        path.cubicTo(
+          edge.from.dx + mid,
           edge.from.dy,
-          edge.to.dx - DiagramMetrics.horizontalGap / 2,
+          edge.to.dx - mid,
           edge.to.dy,
           edge.to.dx,
           edge.to.dy,
         );
+      }
       canvas.drawPath(path, paint);
     }
   }
@@ -325,6 +349,7 @@ class _EdgePainter extends CustomPainter {
   @override
   bool shouldRepaint(_EdgePainter old) =>
       old.edges != edges ||
+      old.orientation != orientation ||
       old.edgeColors != edgeColors ||
       old.fallbackColor != fallbackColor ||
       old.selectedId != selectedId;

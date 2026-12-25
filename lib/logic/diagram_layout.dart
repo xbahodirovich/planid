@@ -4,12 +4,28 @@ import 'dart:ui';
 import '../data/database/database.dart';
 import 'tree_ops.dart';
 
+/// Which way the tree grows: branches to the right, or subtasks below.
+enum DiagramOrientation { horizontal, vertical }
+
 /// Geometry of the tree diagram.
 abstract final class DiagramMetrics {
   static const double nodeWidth = 200;
   static const double nodeHeight = 56;
+
+  /// Horizontal layout: gap between a parent column and its children's.
   static const double horizontalGap = 72;
+
+  /// Horizontal layout: vertical gap between sibling cards.
   static const double verticalGap = 16;
+
+  /// Vertical layout: gap between a parent row and its children's.
+  static const double verticalBranchGap = 72;
+
+  /// Vertical layout: horizontal gap between sibling cards.
+  static const double horizontalSiblingGap = 16;
+
+  /// Vertical layout: gap between separate root trees.
+  static const double rootGap = 40;
 }
 
 /// One visible node in the diagram.
@@ -52,10 +68,10 @@ class DiagramEdge {
     required this.toNodeId,
   });
 
-  /// Parent's right-edge anchor.
+  /// Parent anchor: right-center (horizontal) or bottom-center (vertical).
   final Offset from;
 
-  /// Child's left-edge anchor.
+  /// Child anchor: left-center (horizontal) or top-center (vertical).
   final Offset to;
 
   /// Id of the child node the edge points at.
@@ -65,13 +81,15 @@ class DiagramEdge {
 /// Positions of every visible node plus the connectors between them.
 ///
 /// Pure and unit tested: the Tree screen renders whatever this returns.
-/// Children branch to the right of their parent; sibling order, top to
-/// bottom, is the order of work (sortOrder). Collapsed branches are
-/// excluded and treated as leaves.
+/// Horizontal: children branch to the right of their parent, stacked in
+/// work order. Vertical: subtasks sit in a row below their parent, left to
+/// right in work order. Collapsed branches are excluded and treated as
+/// leaves.
 DiagramLayout computeDiagramLayout(
   List<Node> nodes,
-  Set<String> collapsedIds,
-) {
+  Set<String> collapsedIds, {
+  DiagramOrientation orientation = DiagramOrientation.horizontal,
+}) {
   final byParent = childrenMap(nodes);
   final knownIds = {for (final n in nodes) n.id};
 
@@ -82,61 +100,6 @@ DiagramLayout computeDiagramLayout(
       for (final kid in byParent[node.id] ?? const <Node>[])
         if (!path.contains(kid.id)) kid,
     ];
-  }
-
-  // Subtree heights, memoised. A leaf band is one node tall; a parent's
-  // band covers its children's bands plus gaps.
-  final heights = <String, double>{};
-  double subtreeHeight(Node node, Set<String> path) {
-    final cached = heights[node.id];
-    if (cached != null) return cached;
-    final kids = visibleChildrenOf(node, path);
-    final double height;
-    if (kids.isEmpty) {
-      height = DiagramMetrics.nodeHeight;
-    } else {
-      var total = 0.0;
-      for (var i = 0; i < kids.length; i++) {
-        total += subtreeHeight(kids[i], {...path, node.id});
-        if (i < kids.length - 1) total += DiagramMetrics.verticalGap;
-      }
-      height = math.max(DiagramMetrics.nodeHeight, total);
-    }
-    heights[node.id] = height;
-    return height;
-  }
-
-  final layouts = <DiagramNodeLayout>[];
-  final byIdLayout = <String, DiagramNodeLayout>{};
-
-  void place(
-    Node node,
-    int depth,
-    double bandTop,
-    DiagramNodeLayout? parent,
-    int indexInParent,
-    Set<String> path,
-  ) {
-    final own = DiagramNodeLayout(
-      node: node,
-      offset: Offset(
-        depth * (DiagramMetrics.nodeWidth + DiagramMetrics.horizontalGap),
-        bandTop + (subtreeHeight(node, path) - DiagramMetrics.nodeHeight) / 2,
-      ),
-      depth: depth,
-      parent: parent,
-      indexInParent: indexInParent,
-    );
-    layouts.add(own);
-    byIdLayout[node.id] = own;
-
-    final kids = visibleChildrenOf(node, path);
-    var childTop = bandTop;
-    for (var i = 0; i < kids.length; i++) {
-      place(kids[i], depth + 1, childTop, own, i, {...path, node.id});
-      childTop += subtreeHeight(kids[i], {...path, node.id}) +
-          DiagramMetrics.verticalGap;
-    }
   }
 
   // Structural pass — ignore collapse here. Roots are nodes without a
@@ -172,24 +135,169 @@ DiagramLayout computeDiagramLayout(
     markReachable(node, <String>{});
   }
 
-  // Render pass — collapse prunes whole branches; every placed node's
-  // parent is placed too, so edges are well-defined.
-  var top = 0.0;
-  for (var i = 0; i < structuralRoots.length; i++) {
-    final root = structuralRoots[i];
-    place(root, 0, top, null, i, <String>{});
-    top += subtreeHeight(root, <String>{}) + DiagramMetrics.verticalGap;
+  final layouts = <DiagramNodeLayout>[];
+
+  if (orientation == DiagramOrientation.horizontal) {
+    // Subtree heights, memoised. A leaf band is one node tall; a parent's
+    // band covers its children's bands plus gaps.
+    final heights = <String, double>{};
+    double subtreeHeight(Node node, Set<String> path) {
+      final cached = heights[node.id];
+      if (cached != null) return cached;
+      final kids = visibleChildrenOf(node, path);
+      final double height;
+      if (kids.isEmpty) {
+        height = DiagramMetrics.nodeHeight;
+      } else {
+        var total = 0.0;
+        for (var i = 0; i < kids.length; i++) {
+          total += subtreeHeight(kids[i], {...path, node.id});
+          if (i < kids.length - 1) total += DiagramMetrics.verticalGap;
+        }
+        height = math.max(DiagramMetrics.nodeHeight, total);
+      }
+      heights[node.id] = height;
+      return height;
+    }
+
+    void place(
+      Node node,
+      int depth,
+      double bandTop,
+      DiagramNodeLayout? parent,
+      int indexInParent,
+      Set<String> path,
+    ) {
+      final own = DiagramNodeLayout(
+        node: node,
+        offset: Offset(
+          depth * (DiagramMetrics.nodeWidth + DiagramMetrics.horizontalGap),
+          bandTop +
+              (subtreeHeight(node, path) - DiagramMetrics.nodeHeight) / 2,
+        ),
+        depth: depth,
+        parent: parent,
+        indexInParent: indexInParent,
+      );
+      layouts.add(own);
+
+      final kids = visibleChildrenOf(node, path);
+      var childTop = bandTop;
+      for (var i = 0; i < kids.length; i++) {
+        place(kids[i], depth + 1, childTop, own, i, {...path, node.id});
+        childTop += subtreeHeight(kids[i], {...path, node.id}) +
+            DiagramMetrics.verticalGap;
+      }
+    }
+
+    var top = 0.0;
+    for (var i = 0; i < structuralRoots.length; i++) {
+      final root = structuralRoots[i];
+      place(root, 0, top, null, i, <String>{});
+      top += subtreeHeight(root, <String>{}) + DiagramMetrics.verticalGap;
+    }
+  } else {
+    // Subtree widths, memoised. A leaf band is one node wide; a parent's
+    // band covers its children's bands plus gaps.
+    final widths = <String, double>{};
+    double subtreeWidth(Node node, Set<String> path) {
+      final cached = widths[node.id];
+      if (cached != null) return cached;
+      final kids = visibleChildrenOf(node, path);
+      final double width;
+      if (kids.isEmpty) {
+        width = DiagramMetrics.nodeWidth;
+      } else {
+        var total = 0.0;
+        for (var i = 0; i < kids.length; i++) {
+          total += subtreeWidth(kids[i], {...path, node.id});
+          if (i < kids.length - 1) {
+            total += DiagramMetrics.horizontalSiblingGap;
+          }
+        }
+        width = math.max(DiagramMetrics.nodeWidth, total);
+      }
+      widths[node.id] = width;
+      return width;
+    }
+
+    // Rows occupied by a subtree, memoised — used to stack root trees.
+    final rows = <String, int>{};
+    int subtreeRows(Node node, Set<String> path) {
+      final cached = rows[node.id];
+      if (cached != null) return cached;
+      var deepest = 0;
+      for (final kid in visibleChildrenOf(node, path)) {
+        deepest = math.max(deepest, subtreeRows(kid, {...path, node.id}));
+      }
+      final count = deepest + 1;
+      rows[node.id] = count;
+      return count;
+    }
+
+    void place(
+      Node node,
+      int depth,
+      double bandLeft,
+      double bandTop,
+      DiagramNodeLayout? parent,
+      int indexInParent,
+      Set<String> path,
+    ) {
+      final bandWidth = subtreeWidth(node, path);
+      final own = DiagramNodeLayout(
+        node: node,
+        offset: Offset(
+          bandLeft + (bandWidth - DiagramMetrics.nodeWidth) / 2,
+          bandTop +
+              depth *
+                  (DiagramMetrics.nodeHeight +
+                      DiagramMetrics.verticalBranchGap),
+        ),
+        depth: depth,
+        parent: parent,
+        indexInParent: indexInParent,
+      );
+      layouts.add(own);
+
+      final kids = visibleChildrenOf(node, path);
+      var childLeft = bandLeft;
+      for (var i = 0; i < kids.length; i++) {
+        final kidWidth = subtreeWidth(kids[i], {...path, node.id});
+        place(kids[i], depth + 1, childLeft, bandTop, own, i,
+            {...path, node.id});
+        childLeft += kidWidth + DiagramMetrics.horizontalSiblingGap;
+      }
+    }
+
+    var top = 0.0;
+    for (var i = 0; i < structuralRoots.length; i++) {
+      final root = structuralRoots[i];
+      place(root, 0, 0, top, null, i, <String>{});
+      final rowCount = subtreeRows(root, <String>{});
+      top += rowCount * DiagramMetrics.nodeHeight +
+          (rowCount - 1) * DiagramMetrics.verticalBranchGap +
+          DiagramMetrics.rootGap;
+    }
   }
 
   final edges = <DiagramEdge>[];
   for (final layout in layouts) {
     final parent = layout.parent;
     if (parent == null) continue;
-    edges.add(DiagramEdge(
-      from: Offset(parent.right, parent.center.dy),
-      to: Offset(layout.left, layout.center.dy),
-      toNodeId: layout.node.id,
-    ));
+    edges.add(
+      orientation == DiagramOrientation.horizontal
+          ? DiagramEdge(
+              from: Offset(parent.right, parent.center.dy),
+              to: Offset(layout.left, layout.center.dy),
+              toNodeId: layout.node.id,
+            )
+          : DiagramEdge(
+              from: Offset(parent.center.dx, parent.bottom),
+              to: Offset(layout.center.dx, layout.top),
+              toNodeId: layout.node.id,
+            ),
+    );
   }
 
   var width = 0.0;
@@ -203,6 +311,7 @@ DiagramLayout computeDiagramLayout(
     nodes: layouts,
     edges: edges,
     size: Size(width, height),
+    orientation: orientation,
   );
 }
 
@@ -212,9 +321,11 @@ class DiagramLayout {
     required this.nodes,
     required this.edges,
     required this.size,
+    this.orientation = DiagramOrientation.horizontal,
   });
 
   final List<DiagramNodeLayout> nodes;
   final List<DiagramEdge> edges;
   final Size size;
+  final DiagramOrientation orientation;
 }

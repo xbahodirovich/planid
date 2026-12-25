@@ -34,6 +34,52 @@ void main() {
     await unmountApp(tester, db);
   });
 
+  testWidgets('orientation toggle moves subtasks below the goal',
+      (tester) async {
+    useDesktopWindow(tester);
+    final db = createTestDatabase();
+    addTearDown(db.close);
+    final repo = NodeRepository(db);
+    final goal = await repo.create(title: 'Goal', type: NodeType.goal);
+    await repo.create(title: 'First', parentId: goal.id);
+    await repo.create(title: 'Second', parentId: goal.id);
+
+    await tester.pumpWidget(appWith(db));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tree').last);
+    await tester.pumpAndSettle();
+
+    // Horizontal default: children to the right, stacked top to bottom.
+    var goalCenter = tester.getCenter(find.text('Goal'));
+    var firstCenter = tester.getCenter(find.text('First'));
+    var secondCenter = tester.getCenter(find.text('Second'));
+    expect(firstCenter.dx, greaterThan(goalCenter.dx));
+    expect(secondCenter.dx, closeTo(firstCenter.dx, 0.01));
+    expect(secondCenter.dy, greaterThan(firstCenter.dy));
+
+    // Switch to vertical: subtasks in a row below the goal.
+    await tester.tap(find.byTooltip('Show subtasks below'));
+    await tester.pumpAndSettle();
+
+    goalCenter = tester.getCenter(find.text('Goal'));
+    firstCenter = tester.getCenter(find.text('First'));
+    secondCenter = tester.getCenter(find.text('Second'));
+    expect(firstCenter.dy, greaterThan(goalCenter.dy));
+    expect(secondCenter.dy, closeTo(firstCenter.dy, 0.01));
+    expect(secondCenter.dx, greaterThan(firstCenter.dx));
+    expect(find.byTooltip('Show branches to the right'), findsOneWidget);
+
+    // Switch back to horizontal.
+    await tester.tap(find.byTooltip('Show branches to the right'));
+    await tester.pumpAndSettle();
+    firstCenter = tester.getCenter(find.text('First'));
+    secondCenter = tester.getCenter(find.text('Second'));
+    expect(secondCenter.dy, greaterThan(firstCenter.dy));
+    expect(secondCenter.dx, closeTo(firstCenter.dx, 0.01));
+
+    await unmountApp(tester, db);
+  });
+
   testWidgets('diagram action bar adds a child via the typed dialog',
       (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
