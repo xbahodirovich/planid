@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon-readme.png" width="140" alt="Planid icon">
+<img src="./icon.png" width="140" alt="Planid icon">
 
 # Planid
 
