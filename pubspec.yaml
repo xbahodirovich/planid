@@ -33,6 +33,20 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.17.2
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  image_path: icon.png
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  macos:
+    generate: true
+  web:
+    generate: true
+    image_path: icon.png
+    background_color: "#FAF9F5"
+    theme_color: "#C6613F"
 
 flutter:
   uses-material-design: true
