@@ -138,6 +138,23 @@ void main() {
     expect(siblingsOf(_tree, 'goal').length, 3);
   });
 
+  test('horizontal separate roots sit side by side, not stacked', () {
+    final nodes = [
+      _node('one', sort: 0),
+      _node('one-kid', parent: 'one', sort: 0),
+      _node('two', sort: 1),
+    ];
+    final layout = computeDiagramLayout(nodes, {});
+    final byId = {for (final n in layout.nodes) n.node.id: n};
+    // Second root starts to the right of the first tree, aligned to the top.
+    expect(byId['two']!.top, 0);
+    expect(byId['one-kid']!.top, 0);
+    expect(
+      byId['two']!.left,
+      byId['one-kid']!.right + DiagramMetrics.rootGap,
+    );
+  });
+
   test('vertical layout puts children in a row below the parent', () {
     final layout = computeDiagramLayout(
       _tree,

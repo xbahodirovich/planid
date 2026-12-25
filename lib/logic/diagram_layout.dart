@@ -24,8 +24,9 @@ abstract final class DiagramMetrics {
   /// Vertical layout: horizontal gap between sibling cards.
   static const double horizontalSiblingGap = 16;
 
-  /// Vertical layout: gap between separate root trees.
-  static const double rootGap = 40;
+  /// Gap between separate root trees (side by side horizontally, stacked
+  /// vertically).
+  static const double rootGap = 72;
 }
 
 /// One visible node in the diagram.
@@ -160,9 +161,33 @@ DiagramLayout computeDiagramLayout(
       return height;
     }
 
+    // Subtree widths, memoised — separate root trees sit side by side, so
+    // each root's band is as wide as its widest branch.
+    final widths = <String, double>{};
+    double subtreeWidth(Node node, Set<String> path) {
+      final cached = widths[node.id];
+      if (cached != null) return cached;
+      final kids = visibleChildrenOf(node, path);
+      final double width;
+      if (kids.isEmpty) {
+        width = DiagramMetrics.nodeWidth;
+      } else {
+        var widest = 0.0;
+        for (final kid in kids) {
+          widest = math.max(widest, subtreeWidth(kid, {...path, node.id}));
+        }
+        width = DiagramMetrics.nodeWidth +
+            DiagramMetrics.horizontalGap +
+            widest;
+      }
+      widths[node.id] = width;
+      return width;
+    }
+
     void place(
       Node node,
       int depth,
+      double bandLeft,
       double bandTop,
       DiagramNodeLayout? parent,
       int indexInParent,
@@ -171,7 +196,9 @@ DiagramLayout computeDiagramLayout(
       final own = DiagramNodeLayout(
         node: node,
         offset: Offset(
-          depth * (DiagramMetrics.nodeWidth + DiagramMetrics.horizontalGap),
+          bandLeft +
+              depth *
+                  (DiagramMetrics.nodeWidth + DiagramMetrics.horizontalGap),
           bandTop +
               (subtreeHeight(node, path) - DiagramMetrics.nodeHeight) / 2,
         ),
@@ -184,17 +211,18 @@ DiagramLayout computeDiagramLayout(
       final kids = visibleChildrenOf(node, path);
       var childTop = bandTop;
       for (var i = 0; i < kids.length; i++) {
-        place(kids[i], depth + 1, childTop, own, i, {...path, node.id});
+        place(kids[i], depth + 1, bandLeft, childTop, own, i,
+            {...path, node.id});
         childTop += subtreeHeight(kids[i], {...path, node.id}) +
             DiagramMetrics.verticalGap;
       }
     }
 
-    var top = 0.0;
+    var left = 0.0;
     for (var i = 0; i < structuralRoots.length; i++) {
       final root = structuralRoots[i];
-      place(root, 0, top, null, i, <String>{});
-      top += subtreeHeight(root, <String>{}) + DiagramMetrics.verticalGap;
+      place(root, 0, left, 0, null, i, <String>{});
+      left += subtreeWidth(root, <String>{}) + DiagramMetrics.rootGap;
     }
   } else {
     // Subtree widths, memoised. A leaf band is one node wide; a parent's
