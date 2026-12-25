@@ -144,6 +144,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             ),
             margin: const EdgeInsets.only(bottom: Layout.s6),
             decoration: ShapeDecoration(
+              color: colors.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(Layout.radiusCard),
                 side: BorderSide(color: colors.border),

@@ -87,6 +87,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final events = _eventsByDay(nodes);
     return Container(
       decoration: ShapeDecoration(
+        color: colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Layout.radiusCard),
           side: BorderSide(color: colors.border),
@@ -187,6 +188,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return Container(
       padding: const EdgeInsets.all(Layout.s4),
       decoration: ShapeDecoration(
+        color: colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Layout.radiusCard),
           side: BorderSide(color: colors.border),
